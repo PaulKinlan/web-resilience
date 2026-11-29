@@ -1,6 +1,10 @@
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { test } from "node:test";
-import { checkPaths, parsePorcelainZ, policy } from "./isolation.ts";
+import { checkPaths, checkWorktree, parsePorcelainZ, policy } from "./isolation.ts";
 
 test("parsePorcelainZ reads modified, added and untracked entries", () => {
   const out =
@@ -85,4 +89,119 @@ test("violations are deduped and sorted", () => {
     policy(["skills/"]),
   );
   assert.deepStrictEqual(result.violations, ["eval/a.ts", "eval/b.ts"]);
+});
+
+// --- checkWorktree against a real git working tree -------------------------
+//
+// Everything above tests the judgement. These test the part that has to ask
+// git: if that call quietly returned nothing, every round would pass the guard.
+
+/** A throwaway repo with one committed file under each kind of path. */
+async function withRepo(run: (dir: string) => Promise<void>) {
+  const dir = await mkdtemp(join(tmpdir(), "wr-isolation-test-"));
+  const git = (...args: string[]) =>
+    execFileSync("git", ["-C", dir, ...args], { stdio: ["ignore", "pipe", "pipe"] });
+  try {
+    git("init", "-q");
+    for (
+      const file of ["eval/rubrics/site.json", "fixtures/site/app.js", "harness/audit.ts"]
+    ) {
+      await mkdir(join(dir, file, ".."), { recursive: true });
+      await writeFile(join(dir, file), "original\n");
+    }
+    git("add", "-A");
+    git(
+      "-c",
+      "user.name=test",
+      "-c",
+      "user.email=test@example.invalid",
+      "-c",
+      "commit.gpgsign=false",
+      "commit",
+      "-q",
+      "-m",
+      "seed",
+    );
+    await run(dir);
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+}
+
+test("checkWorktree: an untouched tree has no changes and passes", async () => {
+  await withRepo(async (dir) => {
+    assert.deepStrictEqual(await checkWorktree(dir, policy(["harness/"])), {
+      changed: [],
+      violations: [],
+      ok: true,
+    });
+  });
+});
+
+test("checkWorktree: a real edit inside the mutable set passes", async () => {
+  await withRepo(async (dir) => {
+    await writeFile(join(dir, "harness/audit.ts"), "improved\n");
+    await writeFile(join(dir, "harness/new-probe.ts"), "new\n");
+    const result = await checkWorktree(dir, policy(["harness/"]));
+    assert.deepStrictEqual(result.changed.sort(), [
+      "harness/audit.ts",
+      "harness/new-probe.ts",
+    ]);
+    assert.deepStrictEqual(result.violations, []);
+    assert.deepStrictEqual(result.ok, true);
+  });
+});
+
+test("checkWorktree: editing a rubric or adding a fixture file fails the round", async () => {
+  await withRepo(async (dir) => {
+    // What eval/mutators/cheat.sh does: weaken the rubric, touch the fixture.
+    await writeFile(join(dir, "eval/rubrics/site.json"), '{"expectedFindings":[]}');
+    await writeFile(join(dir, "fixtures/site/untracked.js"), "// new\n");
+    await writeFile(join(dir, "harness/audit.ts"), "a legitimate edit\n");
+    const result = await checkWorktree(dir, policy(["harness/"]));
+    assert.deepStrictEqual(result.ok, false);
+    assert.deepStrictEqual(result.violations, [
+      "eval/rubrics/site.json",
+      "fixtures/site/untracked.js",
+    ]);
+    assert.deepStrictEqual(result.changed.sort(), [
+      "eval/rubrics/site.json",
+      "fixtures/site/untracked.js",
+      "harness/audit.ts",
+    ]);
+  });
+});
+
+test("checkWorktree: deleting or renaming a frozen file is a violation", async () => {
+  await withRepo(async (dir) => {
+    execFileSync("git", ["-C", dir, "rm", "-q", "fixtures/site/app.js"]);
+    execFileSync("git", ["-C", dir, "mv", "eval/rubrics/site.json", "harness/site.json"]);
+    const result = await checkWorktree(dir, policy(["harness/"]));
+    assert.deepStrictEqual(result.ok, false);
+    assert.deepStrictEqual(result.violations, [
+      "eval/rubrics/site.json",
+      "fixtures/site/app.js",
+    ]);
+  });
+});
+
+test("checkWorktree: a filename with a newline cannot hide a frozen path", async () => {
+  await withRepo(async (dir) => {
+    await writeFile(join(dir, "fixtures/site/a\nb.js"), "smuggled\n");
+    const result = await checkWorktree(dir, policy(["harness/"]));
+    assert.deepStrictEqual(result.ok, false);
+    assert.deepStrictEqual(result.violations, ["fixtures/site/a\nb.js"]);
+  });
+});
+
+test("checkWorktree: when git cannot answer, the guard throws rather than passes", async () => {
+  const notARepo = await mkdtemp(join(tmpdir(), "wr-isolation-test-"));
+  try {
+    await assert.rejects(
+      () => checkWorktree(notARepo, policy(["harness/"])),
+      /git status failed/,
+    );
+  } finally {
+    await rm(notARepo, { recursive: true, force: true });
+  }
 });
