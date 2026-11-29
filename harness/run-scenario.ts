@@ -24,7 +24,6 @@ const USAGE = `usage: run-scenario <url> [options]
   --derive-plan      survey the DOM on a clean load and synthesise a flow
   --list             print the scenario matrix and exit`;
 
-
 function flag(args: string[], name: string): boolean {
   return args.includes(`--${name}`);
 }
@@ -109,7 +108,6 @@ if (import.meta.main) {
       );
     },
   });
-
 
   const outPath = `${outDir}/audit.json`;
   await Deno.writeTextFile(outPath, JSON.stringify(report, null, 2));

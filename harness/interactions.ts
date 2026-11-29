@@ -133,7 +133,11 @@ export async function runPlan(
     let detail: unknown;
 
     try {
-      detail = await runStep(sess, step, options.stepTimeoutMs ?? DEFAULT_STEP_TIMEOUT_MS);
+      detail = await runStep(
+        sess,
+        step,
+        options.stepTimeoutMs ?? DEFAULT_STEP_TIMEOUT_MS,
+      );
     } catch (thrown) {
       ok = false;
       error = String(thrown instanceof Error ? thrown.message : thrown);
@@ -159,7 +163,6 @@ export async function runPlan(
 
   return { plan: plan.name, completed: failedAt === null, steps, failedAt };
 }
-
 
 function describe(step: InteractionStep): string {
   switch (step.kind) {
@@ -204,7 +207,9 @@ async function runStep(
       const needle = step.text ?? "";
       const found = await evaluateBoolean(
         sess,
-        `document.body ? document.body.innerText.includes(${JSON.stringify(needle)}) : false`,
+        `document.body ? document.body.innerText.includes(${
+          JSON.stringify(needle)
+        }) : false`,
       );
       if (!found) throw new Error(`text not found: ${needle}`);
       return { found: true };
@@ -221,7 +226,9 @@ async function runStep(
           const setter = Object.getOwnPropertyDescriptor(el.constructor.prototype, "value")?.set;
           // React and friends subscribe to the native setter; assigning the
           // property directly leaves their state stale and the step lies.
-          setter ? setter.call(el, ${JSON.stringify(value)}) : (el.value = ${JSON.stringify(value)});
+          setter ? setter.call(el, ${JSON.stringify(value)}) : (el.value = ${
+          JSON.stringify(value)
+        });
           el.dispatchEvent(new Event("input", { bubbles: true }));
           el.dispatchEvent(new Event("change", { bubbles: true }));
           return { value: el.value };
@@ -248,11 +255,15 @@ async function runStep(
         step.selector
           ? `(() => {
               const el = (${RESOLVER})(${JSON.stringify(step.selector)});
-              if (!el) throw new Error("no element for ${escapeForMessage(step.selector)}");
+              if (!el) throw new Error("no element for ${
+            escapeForMessage(step.selector)
+          }");
               el.scrollIntoView({ block: "center" });
               return { scrolled: true };
             })()`
-          : `(() => { window.scrollBy(0, ${step.ms ?? 500}); return { scrolled: true }; })()`,
+          : `(() => { window.scrollBy(0, ${
+            step.ms ?? 500
+          }); return { scrolled: true }; })()`,
       );
 
     case "press": {
@@ -333,7 +344,9 @@ async function elementBox(
 
   if (result.covered) {
     throw new Error(
-      `element is covered by ${result.coveredBy ?? "another element"} — the click would not reach it`,
+      `element is covered by ${
+        result.coveredBy ?? "another element"
+      } — the click would not reach it`,
     );
   }
   return result;
@@ -370,7 +383,9 @@ async function waitFor(sess: Session, expression: string, timeoutMs: number) {
     }
     await sleep(150);
   }
-  throw new Error(`timed out after ${timeoutMs}ms waiting for: ${expression.slice(0, 80)}`);
+  throw new Error(
+    `timed out after ${timeoutMs}ms waiting for: ${expression.slice(0, 80)}`,
+  );
 }
 
 function escapeForMessage(selector: string | undefined): string {
@@ -532,7 +547,10 @@ export async function surveyDom(sess: Session): Promise<DomSurvey> {
  * value is coverage beyond page load with zero configuration; a user-described
  * or recorded plan will always be better.
  */
-export function derivePlan(survey: DomSurvey, name = "derived-dom-flow"): InteractionPlan {
+export function derivePlan(
+  survey: DomSurvey,
+  name = "derived-dom-flow",
+): InteractionPlan {
   const steps: InteractionStep[] = [];
 
   for (const form of survey.forms.slice(0, 1)) {

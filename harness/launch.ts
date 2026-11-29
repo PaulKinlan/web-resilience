@@ -33,6 +33,7 @@ export async function launchChrome(
   const proc = new Deno.Command(binary, {
     args: [
       "--headless=new",
+      "--mute-audio",
       "--no-sandbox",
       "--disable-dev-shm-usage",
       "--disable-gpu",

@@ -121,7 +121,8 @@ function observable(sc: Record<string, unknown>): string {
     finalUrl: sc.finalUrl,
     net: arr("networkFailures")
       .map((f) => `${f.resourceType}:${f.errorText ?? f.blockedReason}`).sort(),
-    con: arr("consoleErrors").map((c) => JSON.stringify(c.args ?? c).slice(0, 200)).sort(),
+    con: arr("consoleErrors").map((c) => JSON.stringify(c.args ?? c).slice(0, 200))
+      .sort(),
     exc: arr("uncaughtExceptions").map((e) => JSON.stringify(e).slice(0, 200)).sort(),
     logs: arr("browserLogs")
       .map((l) => `${l.source}/${l.level}/${String(l.text ?? "").slice(0, 120)}`).sort(),
@@ -171,8 +172,10 @@ export function scoreAudit(report: AuditReport, rubric: Rubric): Score {
     // found (expected:true = the audit SHOULD find this; expected:false = the
     // audit should NOT find this).
     const satisfied = f.expected ? detected : !detected;
-    if (satisfied) { matched++; perClass[f.class].matched++; }
-    else if (f.expected) missed.push(f.id);
+    if (satisfied) {
+      matched++;
+      perClass[f.class].matched++;
+    } else if (f.expected) missed.push(f.id);
     else falsePositives++;
 
     // Only entries the rubric expects to be FOUND carry evidence. An

@@ -19,12 +19,36 @@
           "scenario": { "type": "string" },
           "class": {
             "type": "string",
-            "enum": ["offline-fallback", "dns-fallback", "font-display", "asset-starve", "js-failure", "css-failure", "memory", "backgrounding", "cold-start", "storage-quota", "concurrency"]
+            "enum": [
+              "offline-fallback",
+              "dns-fallback",
+              "font-display",
+              "asset-starve",
+              "js-failure",
+              "css-failure",
+              "memory",
+              "backgrounding",
+              "cold-start",
+              "storage-quota",
+              "concurrency"
+            ]
           },
-          "severity": { "type": "string", "enum": ["critical", "major", "minor", "info"] },
-          "signal": { "type": "string", "description": "the observable the audit should catch (error text, status, behavior)" },
-          "notPresent": { "type": "boolean", "description": "true = the ABSENCE of the signal is the finding" },
-          "expected": { "type": "boolean", "description": "true = the issue SHOULD be present (site is broken here); false = the site SHOULD be resilient here" }
+          "severity": {
+            "type": "string",
+            "enum": ["critical", "major", "minor", "info"]
+          },
+          "signal": {
+            "type": "string",
+            "description": "the observable the audit should catch (error text, status, behavior)"
+          },
+          "notPresent": {
+            "type": "boolean",
+            "description": "true = the ABSENCE of the signal is the finding"
+          },
+          "expected": {
+            "type": "boolean",
+            "description": "true = the issue SHOULD be present (site is broken here); false = the site SHOULD be resilient here"
+          }
         }
       }
     }

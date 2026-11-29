@@ -101,9 +101,7 @@ export function chromeForTestingCandidates(): string[] {
 function binaryNamesFor(flavour: string): string[] {
   const p = platform();
   if (flavour === "chrome-headless-shell") {
-    const exe = p === "windows"
-      ? "chrome-headless-shell.exe"
-      : "chrome-headless-shell";
+    const exe = p === "windows" ? "chrome-headless-shell.exe" : "chrome-headless-shell";
     const dir = p === "darwin"
       ? "chrome-headless-shell-mac-arm64"
       : p === "windows"
@@ -112,8 +110,7 @@ function binaryNamesFor(flavour: string): string[] {
     return [`${dir}/${exe}`, `chrome-headless-shell-mac-x64/${exe}`, exe];
   }
   if (p === "darwin") {
-    const app =
-      "Google Chrome for Testing.app/Contents/MacOS/Google Chrome for Testing";
+    const app = "Google Chrome for Testing.app/Contents/MacOS/Google Chrome for Testing";
     return [`chrome-mac-arm64/${app}`, `chrome-mac-x64/${app}`];
   }
   if (p === "windows") {

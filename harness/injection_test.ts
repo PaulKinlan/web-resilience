@@ -50,7 +50,10 @@ Deno.test("only a literal true confirms; a truthy non-boolean does not", async (
 // and crashed scenarios fail every probe, and none of that is evidence the
 // injection missed.
 Deno.test("a probe that throws in the page is an error, never a refutation", async () => {
-  const got = await verifyInjection(pageThrowing("ReferenceError: foo"), spec({ verify: "x" }));
+  const got = await verifyInjection(
+    pageThrowing("ReferenceError: foo"),
+    spec({ verify: "x" }),
+  );
   assertEquals(got.status, "error");
   assertEquals(got.detail, "ReferenceError: foo");
 });
@@ -80,7 +83,10 @@ Deno.test("an unsupported scenario never reaches the page", async () => {
 });
 
 Deno.test("`requires` is carried through to the report", async () => {
-  const got = await verifyInjection(pageReturning(true), spec({ requires: "a WebSocket" }));
+  const got = await verifyInjection(
+    pageReturning(true),
+    spec({ requires: "a WebSocket" }),
+  );
   assertEquals(got.requires, "a WebSocket");
 });
 
@@ -100,7 +106,9 @@ Deno.test("unsupported scenarios carry no commands", () => {
 // context rather than by a command, the second is explicitly unsupported.
 Deno.test("every scenario either injects something or says why not", () => {
   const silent = SCENARIOS
-    .filter((s) => s.commands.length === 0 && !s.failAllWith && !s.incognito && !s.unsupported)
+    .filter((s) =>
+      s.commands.length === 0 && !s.failAllWith && !s.incognito && !s.unsupported
+    )
     .map((s) => s.id);
   assertEquals(silent, []);
 });

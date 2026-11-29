@@ -77,14 +77,12 @@ const SCENARIO_QUESTIONS: Record<string, string> = {
     "Images were blocked. Are there graceful placeholders/alt text, or broken-image icons and collapsed layout?",
   "throttled-slow":
     "The network was heavily throttled. Does the page show meaningful content or an empty/skeleton state?",
-  "throttled-2g":
-    "2G conditions. Is anything useful painted, or is the viewport empty?",
+  "throttled-2g": "2G conditions. Is anything useful painted, or is the viewport empty?",
   "cpu-20x":
     "CPU was throttled 20x. Does the page appear rendered, or stuck mid-render/unstyled?",
   "memory-critical":
     "Critical memory pressure was signalled. Does the UI look intact or degraded/crashed?",
-  "tab-crash":
-    "The tab was crashed. Is this a crash/sad-tab page?",
+  "tab-crash": "The tab was crashed. Is this a crash/sad-tab page?",
   incognito:
     "Private browsing. Does the UI show a state that depends on persistent storage being unavailable (e.g. a broken login or empty data view)?",
 };

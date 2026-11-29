@@ -68,7 +68,9 @@ Deno.test("an incomplete matrix is counted, not hidden", () => {
 
 Deno.test("a complete matrix reports zero unrun", () => {
   const score = scoreAudit(
-    report([scenario({ scenario: "offline", pageTextSample: "ERR_INTERNET_DISCONNECTED" })]),
+    report([
+      scenario({ scenario: "offline", pageTextSample: "ERR_INTERNET_DISCONNECTED" }),
+    ]),
     rubric,
   );
   assertEquals(score.scenariosUnrun, 0);
@@ -96,7 +98,8 @@ Deno.test("browser logs are matchable, so CSP findings are scoreable", () => {
         browserLogs: [{
           level: "info",
           source: "security",
-          text: "Executing inline script violates the following Content Security Policy directive",
+          text:
+            "Executing inline script violates the following Content Security Policy directive",
         }],
       }),
     ]),

@@ -94,13 +94,17 @@ Deno.test("shotgunning every class is penalised, not rewarded", () => {
 });
 
 Deno.test("extras can be tolerated when the rubric is known to be partial", () => {
-  const score = scoreFindings({
-    findings: [
-      { scenario: "offline", class: "offline-fallback" },
-      { scenario: "block-js", class: "js-failure" },
-      { scenario: "dns-fail", class: "dns-fallback" },
-    ],
-  }, rubric, { strictExtras: false });
+  const score = scoreFindings(
+    {
+      findings: [
+        { scenario: "offline", class: "offline-fallback" },
+        { scenario: "block-js", class: "js-failure" },
+        { scenario: "dns-fail", class: "dns-fallback" },
+      ],
+    },
+    rubric,
+    { strictExtras: false },
+  );
   assertEquals(score.extras, ["dns-fail/dns-fallback"]);
   assertEquals(score.falsePositives, 0);
   assertEquals(score.precision, 1);
@@ -134,7 +138,9 @@ Deno.test("an empty report scores zero rather than throwing", () => {
 });
 
 Deno.test("parseFindings unwraps a markdown fence", () => {
-  const report = parseFindings('```json\n{"findings":[{"scenario":"offline","class":"x"}]}\n```');
+  const report = parseFindings(
+    '```json\n{"findings":[{"scenario":"offline","class":"x"}]}\n```',
+  );
   assertEquals(report.findings.length, 1);
 });
 
