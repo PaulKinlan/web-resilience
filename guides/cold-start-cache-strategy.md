@@ -18,4 +18,4 @@ precache.
 4. Precache the shell (guide: offline-fallback).
 
 ## Re-verify
-`deno run -A harness/run-scenario.ts <url> --scenario no-cache` — pass: the true first-load cost is bounded; `offline` reuses the cache.
+`node harness/run-scenario.ts <url> --scenario no-cache` — pass: the true first-load cost is bounded; `offline` reuses the cache.

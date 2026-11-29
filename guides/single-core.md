@@ -16,4 +16,4 @@ Code spawns workers/parallel work based on a fixed assumption instead of
 4. Lazy-init heavy work (only when needed).
 
 ## Re-verify
-`deno run -A harness/run-scenario.ts <url> --scenario hardware-concurrency` + `cpu-20x` — pass: no unbounded worker storm, interactions stay responsive.
+`node harness/run-scenario.ts <url> --scenario hardware-concurrency` + `cpu-20x` — pass: no unbounded worker storm, interactions stay responsive.

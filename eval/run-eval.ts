@@ -2,14 +2,17 @@
 // This is the ONLY place ground truth lives relative to the skills. The audit +
 // fix skills never read the rubric; they only see URLs + CDP.
 //
-//   deno run -A eval/run-eval.ts <fixture-url> <rubric-json> [--out <dir>] [--screenshot]
+//   node eval/run-eval.ts <fixture-url> <rubric-json> [--out <dir>] [--screenshot]
 //
 // The audit itself comes from harness/audit.ts — the same code path the skill
 // runs. Previously this file carried its own copy of the scenario runner, so
 // the rubric was scored against a thinner report (no perf, fonts, permissions
 // or screenshots) than the skill ever produced.
 
+import { readFile, writeFile } from "node:fs/promises";
+import process from "node:process";
 import { runAudit } from "../harness/audit.ts";
+import { args, exit, isMain } from "../harness/runtime.ts";
 import { type Rubric, type Score, scoreAudit } from "./score.ts";
 
 export type { Rubric };
@@ -20,7 +23,7 @@ export async function runEval(
   outDir = "/tmp/web-resilience-eval",
   options: { screenshot?: boolean } = {},
 ): Promise<Score> {
-  const rubric = JSON.parse(await Deno.readTextFile(rubricPath)) as Rubric;
+  const rubric = JSON.parse(await readFile(rubricPath, "utf8")) as Rubric;
 
   const report = await runAudit({
     url,
@@ -31,7 +34,7 @@ export async function runEval(
     prime: true,
   });
 
-  await Deno.writeTextFile(
+  await writeFile(
     `${outDir}/audit.json`,
     JSON.stringify(report, null, 2),
   );
@@ -39,30 +42,30 @@ export async function runEval(
   // Persisted, not just printed: the autoresearch loop needs to read this back
   // from a subprocess, and scraping stdout would be at the mercy of progress
   // output.
-  await Deno.writeTextFile(
+  await writeFile(
     `${outDir}/score.json`,
     JSON.stringify(score, null, 2),
   );
   return score;
 }
 
-if (import.meta.main) {
-  const [url, rubricPath] = Deno.args;
+if (isMain(import.meta.url)) {
+  const [url, rubricPath] = args;
   if (!url || !rubricPath) {
     console.error(
       "usage: run-eval <url> <rubric.json> [--out <dir>] [--screenshot]\n" +
         "                [--expect <matched>] [--max-false-positives <n>]",
     );
-    Deno.exit(1);
+    process.exit(1);
   }
   const optionValue = (name: string): string | undefined => {
-    const index = Deno.args.indexOf(`--${name}`);
-    return index === -1 ? undefined : Deno.args[index + 1];
+    const index = args.indexOf(`--${name}`);
+    return index === -1 ? undefined : args[index + 1];
   };
 
   const outDir = optionValue("out") ?? "/tmp/web-resilience-eval";
   const score = await runEval(url, rubricPath, outDir, {
-    screenshot: Deno.args.includes("--screenshot"),
+    screenshot: args.includes("--screenshot"),
   });
   console.log(JSON.stringify(score, null, 2));
 
@@ -116,7 +119,7 @@ if (import.meta.main) {
   }
   if (failures.length) {
     console.error(`\nREGRESSION: ${failures.join("; ")}`);
-    Deno.exit(1);
+    await exit(1);
   }
-  Deno.exit(0);
+  await exit(0);
 }

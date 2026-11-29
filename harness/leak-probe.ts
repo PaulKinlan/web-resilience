@@ -1,23 +1,26 @@
 // leak-probe.ts — memory/leak detection step. Samples DOM + listener counters
 // before and after repeated interactions on a page and reports the deltas.
 //
-//   deno run -A harness/leak-probe.ts <url> [--loops 10] [--steps <interactions.json>]
+//   node harness/leak-probe.ts <url> [--loops 10] [--steps <interactions.json>]
 
+import { readFile } from "node:fs/promises";
+import process from "node:process";
 import { CdpClient } from "./cdpc/cdp-client.ts";
 import { closeChrome, launchChrome } from "./launch.ts";
 import { type InteractionPlan, parsePlan, runPlan } from "./interactions.ts";
+import { args, exit } from "./runtime.ts";
 
-const url = Deno.args[0];
+const url = args[0];
 if (!url) {
   console.error("usage: leak-probe <url> [--loops 10] [--steps <interactions.json>]");
-  Deno.exit(1);
+  process.exit(1);
 }
 
 /** Read `--name value`. `indexOf` returns -1 when absent, which would other-
  * wise read args[0] (the url) as the value. */
 function option(name: string): string | undefined {
-  const index = Deno.args.indexOf(`--${name}`);
-  return index === -1 ? undefined : Deno.args[index + 1];
+  const index = args.indexOf(`--${name}`);
+  return index === -1 ? undefined : args[index + 1];
 }
 
 // `??` does not catch NaN, so `Number(url) ?? 10` used to yield NaN here and
@@ -29,12 +32,10 @@ const stepsPath = option("steps");
 // parsePlan, not JSON.parse: --steps should accept a DevTools Recorder export
 // exactly as `audit --plan` does.
 const plan: InteractionPlan = stepsPath
-  ? parsePlan(await Deno.readTextFile(stepsPath))
+  ? parsePlan(await readFile(stepsPath, "utf8"))
   : { name: "default", steps: [{ kind: "click", selector: "button" }] };
 
-const { wsUrl, proc } = await launchChrome("/tmp/wr-leak-chrome", [
-  "--enable-leak-detection",
-]);
+const { wsUrl, proc } = await launchChrome(["--enable-leak-detection"]);
 const cdp = new CdpClient(wsUrl);
 await cdp.ready();
 const page = await cdp.send("Target.createTarget", { url });
@@ -128,4 +129,4 @@ const verdict = loopsCompleted === 0
 console.log("verdict:", verdict);
 cdp.close();
 await closeChrome(proc);
-Deno.exit(0);
+await exit(0);

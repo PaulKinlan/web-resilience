@@ -17,4 +17,4 @@ persists state for crash/discard recovery; renderer dies under pressure.
 4. Watch memory via the leak-probe: `leak-probe.ts --loops 10`.
 
 ## Re-verify
-`deno run -A harness/run-scenario.ts <url> --scenario memory-critical` + `tab-crash` — pass: state survives discard/crash + reload recovers.
+`node harness/run-scenario.ts <url> --scenario memory-critical` + `tab-crash` — pass: state survives discard/crash + reload recovers.

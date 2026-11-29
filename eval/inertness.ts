@@ -26,6 +26,10 @@
 //
 // Usage: wr inert <audit-dir>...     (each dir containing an audit.json)
 
+import { readFile } from "node:fs/promises";
+import process from "node:process";
+import { args, exit, isMain } from "../harness/runtime.ts";
+
 interface InjectionCheck {
   status: "confirmed" | "refuted" | "unverified" | "unsupported" | "error";
   detail?: string;
@@ -186,9 +190,9 @@ function fixtureName(dir: string): string {
   return dir.replace(/\/+$/, "").split("/").pop()!.replace(/^v\d+-/, "");
 }
 
-if (import.meta.main) {
-  const dirs = Deno.args.filter((a) => !a.startsWith("--"));
-  const strict = Deno.args.includes("--strict");
+if (isMain(import.meta.url)) {
+  const dirs = args.filter((a) => !a.startsWith("--"));
+  const strict = args.includes("--strict");
 
   if (!dirs.length) {
     console.error("usage: wr inert <audit-dir>... [--strict]");
@@ -196,13 +200,13 @@ if (import.meta.main) {
     console.error(
       "  --strict   exit 1 if any scenario is inert on every fixture",
     );
-    Deno.exit(2);
+    process.exit(2);
   }
 
   const audits: Array<{ fixture: string; scenarios: ScenarioReport[] }> = [];
   for (const dir of dirs) {
     try {
-      const report = JSON.parse(await Deno.readTextFile(`${dir}/audit.json`));
+      const report = JSON.parse(await readFile(`${dir}/audit.json`, "utf8"));
       audits.push({ fixture: fixtureName(dir), scenarios: report.scenarios });
     } catch (error) {
       console.error(`skipping ${dir}: ${error}`);
@@ -210,7 +214,7 @@ if (import.meta.main) {
   }
   if (!audits.length) {
     console.error("no readable audits");
-    Deno.exit(2);
+    process.exit(2);
   }
 
   const { fixtures, verdicts, inertEverywhere, inertSomewhere, causes } =
@@ -287,6 +291,6 @@ if (import.meta.main) {
         actionable.join(", ")
       }`,
     );
-    Deno.exit(1);
+    await exit(1);
   }
 }

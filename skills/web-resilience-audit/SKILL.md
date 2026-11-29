@@ -27,7 +27,7 @@ skill (web-resilience-fix) maps findings to remediation patterns.
 
 ## Running the harness
 
-Everything goes through the `wr` launcher, which resolves Deno and Chrome for
+Everything goes through the `wr` launcher, which resolves Node and Chrome for
 you (including Chrome for Testing on machines where managed Chrome refuses
 remote debugging):
 

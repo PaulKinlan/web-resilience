@@ -6,6 +6,8 @@
 // rubric was scoring a thinner report than the audit skill ever sees. Any
 // signal added here is available to both by construction.
 
+import { mkdir, writeFile } from "node:fs/promises";
+import process from "node:process";
 import { CdpClient } from "./cdpc/cdp-client.ts";
 import { closeChrome, launchChrome } from "./launch.ts";
 import { type Scenario, SCENARIOS } from "./scenarios.ts";
@@ -58,13 +60,13 @@ const NAV_POLL_LIMIT = 90;
 export async function runAudit(options: AuditOptions): Promise<AuditReport> {
   const { url, outDir } = options;
   const ids = options.scenarios ?? SCENARIOS.map((s) => s.id);
-  await Deno.mkdir(outDir, { recursive: true });
+  await mkdir(outDir, { recursive: true });
 
   // Chrome is mutable state here because it can die mid-matrix and we relaunch
   // it. A crash 22 scenarios in used to silently cost the remaining 24 — and
   // the eval still scored the run as a pass, because the rubric's findings all
   // happened to live in the scenarios that did run.
-  let { wsUrl, proc, binary } = await launchChrome(`${outDir}/.chrome`);
+  let { wsUrl, proc, binary } = await launchChrome();
   let cdp = new CdpClient(wsUrl);
   await cdp.ready();
   let relaunches = 0;
@@ -79,9 +81,10 @@ export async function runAudit(options: AuditOptions): Promise<AuditReport> {
       cdp.close();
     } catch { /* already gone */ }
     await closeChrome(proc);
-    // A fresh profile dir: the old one may be what killed it, and a reused
-    // dir would also resurrect any service worker the matrix just cleared.
-    const next = await launchChrome(`${outDir}/.chrome-${relaunches}`);
+    // Every launch gets a fresh profile dir: the old one may be what killed
+    // it, and a reused dir would also resurrect any service worker the matrix
+    // just cleared.
+    const next = await launchChrome();
     proc = next.proc;
     binary = next.binary;
     cdp = new CdpClient(next.wsUrl);
@@ -390,7 +393,7 @@ export async function runScenario(
           connectionType: "none",
         }, wsid).catch(() => {});
       }
-      if (Deno.env.get("WR_DEBUG_WORKERS")) {
+      if (process.env.WR_DEBUG_WORKERS) {
         console.error(`[${spec.id}] shaped worker session ${wsid}`);
       }
     } catch {
@@ -888,7 +891,7 @@ async function captureScreenshot(
     const binary = atob(shot.data as string);
     const bytes = new Uint8Array(binary.length);
     for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
-    await Deno.writeFile(path, bytes);
+    await writeFile(path, bytes);
     return path;
   } catch {
     return null;

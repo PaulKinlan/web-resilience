@@ -29,7 +29,7 @@ error page. Users on flaky/blocked networks (GFW, tunnels, transit) see nothing.
 
 ## Re-verify
 ```bash
-deno run -A harness/run-scenario.ts <url> --scenario offline --screenshot
+node harness/run-scenario.ts <url> --scenario offline --screenshot
 # pass: page text is your shell content, not the neterror page
 ```
 

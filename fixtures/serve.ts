@@ -1,5 +1,5 @@
 // Tiny static server for the fixtures (local eval). Production fixtures can be
-// deployed to Deno Deploy / Cloudflare Pages — same files.
+// deployed to any static host (Cloudflare Pages, for one) — same files.
 //
 // Two per-fixture behaviours are opt-in via marker files, so a fixture can
 // describe its own serving requirements instead of this file accumulating
@@ -12,8 +12,13 @@
 //                             as a real header; the <meta> form is ignored by
 //                             the spec, so the CSP fixture cannot be static.
 
+import { readFile, stat } from "node:fs/promises";
+import { createServer, type ServerResponse } from "node:http";
+import process from "node:process";
+
 const root = new URL("./", import.meta.url);
-const port = Number(Deno.args[0] ?? 8080);
+const port = Number(process.argv[2] ?? 8080);
+const hostname = "127.0.0.1";
 
 const mime: Record<string, string> = {
   ".html": "text/html; charset=utf-8",
@@ -32,7 +37,7 @@ function fixtureOf(pathname: string): string | null {
 
 async function exists(url: URL): Promise<boolean> {
   try {
-    await Deno.stat(url);
+    await stat(url);
     return true;
   } catch {
     return false;
@@ -47,7 +52,9 @@ async function extraHeaders(fixture: string | null): Promise<Record<string, stri
   if (cached) return cached;
   let headers: Record<string, string> = {};
   try {
-    headers = JSON.parse(await Deno.readTextFile(new URL(`${fixture}/.headers.json`, root)));
+    headers = JSON.parse(
+      await readFile(new URL(`${fixture}/.headers.json`, root), "utf8"),
+    );
   } catch {
     // No marker file: the common case.
   }
@@ -55,22 +62,34 @@ async function extraHeaders(fixture: string | null): Promise<Record<string, stri
   return headers;
 }
 
-async function serveFile(file: URL, fixture: string | null): Promise<Response | null> {
+interface Reply {
+  status: number;
+  headers: Record<string, string>;
+  body: Uint8Array | string;
+}
+
+async function serveFile(file: URL, fixture: string | null): Promise<Reply | null> {
   try {
-    const bytes = await Deno.readFile(file);
+    const bytes = await readFile(file);
     const ext = file.pathname.slice(file.pathname.lastIndexOf("."));
     const type = mime[ext] ?? "application/octet-stream";
     const headers: Record<string, string> = { "content-type": type };
     // Only decorate documents; a CSP header on a stylesheet means nothing.
     if (ext === ".html") Object.assign(headers, await extraHeaders(fixture));
-    return new Response(bytes, { headers });
+    return { status: 200, headers, body: bytes };
   } catch {
     return null;
   }
 }
 
-Deno.serve({ port, hostname: "127.0.0.1" }, async (req) => {
-  const url = new URL(req.url);
+const NOT_FOUND: Reply = {
+  status: 404,
+  headers: { "content-type": "text/plain;charset=UTF-8" },
+  body: "not found",
+};
+
+async function handle(requestUrl: string): Promise<Reply> {
+  const url = new URL(requestUrl, `http://${hostname}:${port}`);
   const fixture = fixtureOf(url.pathname);
 
   let rel = url.pathname === "/" ? "index.html" : url.pathname.replace(/^\//, "");
@@ -91,5 +110,41 @@ Deno.serve({ port, hostname: "127.0.0.1" }, async (req) => {
       if (fallback) return fallback;
     }
   }
-  return new Response("not found", { status: 404 });
+  return NOT_FOUND;
+}
+
+function send(res: ServerResponse, reply: Reply, headOnly: boolean) {
+  const body = typeof reply.body === "string" ? Buffer.from(reply.body) : reply.body;
+  res.writeHead(reply.status, { ...reply.headers, "content-length": body.byteLength });
+  // HEAD gets the headers of the GET it stands in for, and no body.
+  res.end(headOnly ? undefined : body);
+}
+
+const server = createServer((req, res) => {
+  const headOnly = req.method === "HEAD";
+  handle(req.url ?? "/").then(
+    (reply) => send(res, reply, headOnly),
+    (error) => {
+      console.error(error);
+      send(res, {
+        status: 500,
+        headers: { "content-type": "text/plain;charset=UTF-8" },
+        body: "Internal Server Error",
+      }, headOnly);
+    },
+  );
+});
+
+// Never hang up on an idle connection. Node's default closes one after 5s, and
+// a browser that reuses it at that moment sees a reset — which the audit
+// would record as a network failure the fixture did not cause.
+server.keepAliveTimeout = 0;
+
+server.on("error", (error) => {
+  console.error(`error: could not serve fixtures on ${hostname}:${port}: ${error.message}`);
+  process.exit(1);
+});
+
+server.listen(port, hostname, () => {
+  console.log(`Listening on http://${hostname}:${port}/`);
 });

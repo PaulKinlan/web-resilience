@@ -17,6 +17,9 @@
 //     browsers, real timing — so ties keep the incumbent rather than letting
 //     the champion drift on noise.
 
+import { mkdir, rm, writeFile } from "node:fs/promises";
+import process from "node:process";
+import { args, exit, isMain, runCommand } from "../harness/runtime.ts";
 import { checkWorktree, describeViolations, policy } from "./isolation.ts";
 import { type Fixture, type Objective, OBJECTIVES } from "./objectives.ts";
 
@@ -33,34 +36,24 @@ interface Round {
 }
 
 async function git(
-  args: string[],
+  gitArgs: string[],
   cwd = ".",
 ): Promise<{ code: number; stdout: string; stderr: string }> {
-  const { code, stdout, stderr } = await new Deno.Command("git", {
-    args,
-    cwd,
-    stdout: "piped",
-    stderr: "piped",
-  }).output();
-  const decode = new TextDecoder();
-  return {
-    code,
-    stdout: decode.decode(stdout).trim(),
-    stderr: decode.decode(stderr).trim(),
-  };
+  const { code, stdout, stderr } = await runCommand("git", gitArgs, { cwd });
+  return { code, stdout: stdout.trim(), stderr: stderr.trim() };
 }
 
-async function gitOrThrow(args: string[], cwd = "."): Promise<string> {
-  const result = await git(args, cwd);
+async function gitOrThrow(gitArgs: string[], cwd = "."): Promise<string> {
+  const result = await git(gitArgs, cwd);
   if (result.code !== 0) {
-    throw new Error(`git ${args.join(" ")} failed: ${result.stderr}`);
+    throw new Error(`git ${gitArgs.join(" ")} failed: ${result.stderr}`);
   }
   return result.stdout;
 }
 
 function option(name: string): string | undefined {
-  const index = Deno.args.indexOf(`--${name}`);
-  return index === -1 ? undefined : Deno.args[index + 1];
+  const index = args.indexOf(`--${name}`);
+  return index === -1 ? undefined : args[index + 1];
 }
 
 /** Run the mutator inside the worktree, handing it the round's context. */
@@ -69,21 +62,13 @@ async function mutate(
   worktree: string,
   context: unknown,
 ): Promise<{ ok: boolean; stderr: string }> {
-  const child = new Deno.Command("sh", {
-    args: ["-c", command],
+  const { code, stderr } = await runCommand("sh", ["-c", command], {
     cwd: worktree,
-    env: { ...Deno.env.toObject(), WR_REPO: worktree },
-    stdin: "piped",
-    stdout: "inherit",
-    stderr: "piped",
-  }).spawn();
-
-  const writer = child.stdin.getWriter();
-  await writer.write(new TextEncoder().encode(JSON.stringify(context, null, 2)));
-  await writer.close();
-
-  const { code, stderr } = await child.output();
-  return { ok: code === 0, stderr: new TextDecoder().decode(stderr) };
+    env: { ...process.env, WR_REPO: worktree },
+    input: JSON.stringify(context, null, 2),
+    inheritStdout: true,
+  });
+  return { ok: code === 0, stderr };
 }
 
 export async function main() {
@@ -95,7 +80,7 @@ export async function main() {
         Object.keys(OBJECTIVES).join(", ")
       }`,
     );
-    Deno.exit(1);
+    return await exit(1);
   }
 
   const rounds = Number(option("rounds") ?? 3);
@@ -103,7 +88,7 @@ export async function main() {
   const mutator = option("mutator");
   const agentCmd = option("agent-cmd");
   const workDir = option("work-dir") ?? "/tmp/wr-autoresearch";
-  const keepWorktrees = Deno.args.includes("--keep-worktrees");
+  const keepWorktrees = args.includes("--keep-worktrees");
 
   // All hermetic fixtures. A wider set is the main defence against a mutation
   // that raises the score by special-casing one page: with two fixtures the
@@ -122,7 +107,7 @@ export async function main() {
 
   // third-party needs the public internet (block-third-party matches real CDN
   // hostnames). Opt-in, so a flaky network cannot look like a regression.
-  if (Deno.args.includes("--include-network-fixtures")) {
+  if (args.includes("--include-network-fixtures")) {
     fixtures.push({
       name: "third-party",
       url: `http://127.0.0.1:${port}/third-party/`,
@@ -131,7 +116,7 @@ export async function main() {
   }
 
   const repoRoot = await gitOrThrow(["rev-parse", "--show-toplevel"]);
-  await Deno.mkdir(workDir, { recursive: true });
+  await mkdir(workDir, { recursive: true });
 
   console.log(`objective : ${objective.name}`);
   console.log(`mutable   : ${objective.mutable.join(", ")}`);
@@ -271,7 +256,7 @@ export async function main() {
   }
 
   const summaryPath = `${workDir}/history.json`;
-  await Deno.writeTextFile(
+  await writeFile(
     summaryPath,
     JSON.stringify(
       { objective: objective.name, championValue, champion, history },
@@ -305,13 +290,13 @@ export async function main() {
   } else {
     console.log("\nno candidate beat the baseline; nothing to apply");
   }
-  Deno.exit(0);
+  await exit(0);
 }
 
 async function removeWorktree(repoRoot: string, path: string) {
   // --force because a failed round can leave the worktree dirty.
   await git(["worktree", "remove", "--force", path], repoRoot);
-  await Deno.remove(path, { recursive: true }).catch(() => {});
+  await rm(path, { recursive: true, force: true }).catch(() => {});
 }
 
-if (import.meta.main) await main();
+if (isMain(import.meta.url)) await main();

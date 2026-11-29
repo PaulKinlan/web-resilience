@@ -15,4 +15,4 @@ Navigations + fetches assume DNS/network always work. The GFW, captive portals, 
 5. Error surfaces for failed requests (retry button, queued state), never silent hangs.
 
 ## Re-verify
-`deno run -A harness/run-scenario.ts <url> --scenario dns-fail --screenshot` — pass: shell renders + queued/retry state, no browser error page.
+`node harness/run-scenario.ts <url> --scenario dns-fail --screenshot` — pass: shell renders + queued/retry state, no browser error page.

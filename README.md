@@ -51,7 +51,7 @@ routing: docs/VISION.md. Guide gaps to author: docs/GUIDES-GAP.md.
 ## Quick start
 
 ```bash
-# Check this machine can run an audit (Deno, Chrome, a real CDP handshake)
+# Check this machine can run an audit (Node, Chrome, a real CDP handshake)
 ./bin/wr doctor
 
 # Audit a site through every failure scenario (screenshots included)
@@ -81,9 +81,39 @@ routing: docs/VISION.md. Guide gaps to author: docs/GUIDES-GAP.md.
   --mutator ./eval/mutators/agentapi-mutator.sh
 ```
 
-`bin/wr` resolves Deno and Chrome for you — including Chrome for Testing on
-machines where managed Chrome refuses remote debugging. `deno task` equivalents
+`bin/wr` resolves Node and Chrome for you — including Chrome for Testing on
+machines where managed Chrome refuses remote debugging. `npm run` equivalents
 exist for every command if you prefer.
+
+The harness is TypeScript that Node (22.18 or newer) runs directly, with no
+build step and no runtime dependencies — a fresh clone runs without
+`npm install`. Installing is only needed to work on the harness itself:
+
+```bash
+npm ci
+npm run typecheck   # tsc --noEmit, strict
+npm test            # node --test
+```
+
+### What a run leaves behind
+
+The harness itself writes only what `--out` names. Every Chrome it starts is
+headless, muted, and kept out of the OS credential store
+(`--use-mock-keychain`, `--password-store=basic`; reaching for the Keychain is
+what makes macOS ask for your login password). Each launch gets a brand-new
+throwaway profile under the OS temp dir (`wr-chrome-*`; set `TMPDIR` to move
+it). The profile cannot be pointed anywhere else, and it is removed along with
+every Chrome process when the run ends — normally, on an error, or on Ctrl-C /
+`SIGTERM` / `SIGHUP`.
+
+Two limits, so nobody has to discover them: nothing can clean up if the
+harness itself is `SIGKILL`ed, and Chrome keeps its own crash-report database
+outside the profile, in its usual per-user location (on macOS
+`~/Library/Application Support/Google/Chrome for Testing/Crashpad`), which the
+harness leaves alone.
+
+A fresh profile per launch also means a re-run never inherits the previous
+run's service workers or caches, so local results match CI.
 
 ## Autoresearch
 
@@ -123,7 +153,7 @@ knowing (measurement noise, fixture overfitting): eval/mutators/README.md.
 ```
 
 Both skills then become discoverable to the agent. Full instructions, including
-the managed/corporate-machine path (`RemoteDebuggingAllowed` policy, Deno off
+the managed/corporate-machine path (`RemoteDebuggingAllowed` policy, Node off
 the non-interactive `PATH`, symlink restrictions): docs/INSTALL.md.
 
 ## Running in an agent session (Antigravity / pi / Claude Code / Codex)
@@ -147,9 +177,9 @@ the non-interactive `PATH`, symlink restrictions): docs/INSTALL.md.
 - [x] All 22 guides written (docs/GUIDES-GAP.md — catalog complete)
 - [x] Autoresearch scaffold (eval/autoresearch.ts — measurement loop; mutation step plugs into pi-autoresearch)
 - [x] Packaging: `bin/wr` launcher, `antigravity/` plugin + installer, skill frontmatter, `wr doctor` (docs/INSTALL.md)
-- [x] Harness hardening: cross-platform Chrome discovery (Chrome for Testing preferred), DevToolsActivePort startup, one shared scenario runner for the audit and the eval, strict `deno check`
+- [x] Harness hardening: cross-platform Chrome discovery (Chrome for Testing preferred), DevToolsActivePort startup, one shared scenario runner for the audit and the eval, strict `tsc --noEmit`
 - [x] Vision adapter (harness/vision.ts — Gemini, per-scenario prompts, structured verdicts; `wr vision <audit-dir>`) — live call not yet exercised against a real key
-- [x] CI (deno check + lint, plus the eval gated on `--expect` so a scoring regression fails the build)
+- [x] CI (typecheck + unit tests on Node 22 and 24, plus the eval gated on `--expect` so a scoring regression fails the build)
 - [x] Interaction coverage: stepped execution with real CDP input events, DevTools Recorder import, `--derive-plan` DOM derivation, per-step network/console damage attribution (fixtures/plans/)
 - [x] Harness fault tolerance: a dead CDP socket self-diagnoses, a failed scenario is reported as `harnessError` instead of aborting the matrix
 - [x] Autoresearch mutation loop: worktree isolation, pluggable objective (`harness` scores audit.json, `skill` scores an agent's findings report), enforced frozen ground truth, keep-the-winner on a git ref (eval/mutators/README.md)

@@ -5,9 +5,20 @@
 // Chrome refusing remote debugging). Each check prints what it looked for, so
 // the output is actionable by someone who cannot install whatever is missing.
 
+import { stat } from "node:fs/promises";
+import process from "node:process";
 import { CdpClient } from "./cdpc/cdp-client.ts";
 import { harnessHome, probeChrome } from "./env.ts";
 import { closeChrome, launchChrome } from "./launch.ts";
+import { args, exit, isMain } from "./runtime.ts";
+
+/** Native TypeScript execution (type stripping) is unflagged from 22.18. */
+const MIN_NODE = [22, 18] as const;
+
+function nodeIsSupported(version: string): boolean {
+  const [major, minor] = version.split(".").map(Number);
+  return major > MIN_NODE[0] || (major === MIN_NODE[0] && minor >= MIN_NODE[1]);
+}
 
 type Status = "ok" | "warn" | "fail";
 
@@ -23,10 +34,14 @@ const ICON: Record<Status, string> = { ok: "✓", warn: "!", fail: "✗" };
 async function run(): Promise<Check[]> {
   const checks: Check[] = [];
 
+  const nodeOk = nodeIsSupported(process.versions.node);
   checks.push({
-    name: "deno",
-    status: "ok",
-    detail: `${Deno.version.deno} (${Deno.build.target})`,
+    name: "node",
+    status: nodeOk ? "ok" : "fail",
+    detail: `${process.versions.node} (${process.platform}-${process.arch})`,
+    hint: nodeOk
+      ? undefined
+      : `Node ${MIN_NODE.join(".")} or newer is required to run the TypeScript sources.`,
   });
 
   const home = harnessHome();
@@ -70,9 +85,8 @@ async function run(): Promise<Check[]> {
 
   // The only check that actually proves anything: launch it and speak CDP.
   if (found.length) {
-    const tmp = await Deno.makeTempDir({ prefix: "wr-doctor-" });
     try {
-      const launched = await launchChrome(`${tmp}/profile`);
+      const launched = await launchChrome();
       const cdp = new CdpClient(launched.wsUrl);
       await cdp.ready();
       const version = await cdp.send("Browser.getVersion");
@@ -92,8 +106,6 @@ async function run(): Promise<Check[]> {
           ? "Managed Chrome is blocking CDP — use a Chrome for Testing build."
           : "Full error above; run with WR_CHROME set to try another binary.",
       });
-    } finally {
-      await Deno.remove(tmp, { recursive: true }).catch(() => {});
     }
   }
 
@@ -102,16 +114,16 @@ async function run(): Promise<Check[]> {
 
 async function exists(path: string): Promise<boolean> {
   try {
-    await Deno.stat(path);
+    await stat(path);
     return true;
   } catch {
     return false;
   }
 }
 
-if (import.meta.main) {
+if (isMain(import.meta.url)) {
   const checks = await run();
-  const json = Deno.args.includes("--json");
+  const json = args.includes("--json");
 
   if (json) {
     console.log(JSON.stringify({ checks }, null, 2));
@@ -127,8 +139,8 @@ if (import.meta.main) {
   const failed = checks.filter((c) => c.status === "fail");
   if (failed.length) {
     if (!json) console.log(`${failed.length} blocking problem(s).`);
-    Deno.exit(1);
+    await exit(1);
   }
   if (!json) console.log("Ready to audit.");
-  Deno.exit(0);
+  await exit(0);
 }

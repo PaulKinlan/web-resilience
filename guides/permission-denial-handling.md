@@ -43,7 +43,7 @@ API doesn't exist at all.
 
 ## Re-verify
 ```bash
-deno run -A harness/run-scenario.ts <url> --scenario camera-denied --screenshot
+node harness/run-scenario.ts <url> --scenario camera-denied --screenshot
 # pass: the page shows a degraded-but-working state; no unhandled rejection in
 # consoleErrors; permissions state reflects the denial handling.
 ```

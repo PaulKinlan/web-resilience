@@ -1,7 +1,10 @@
 # Install
 
-The harness needs two things: **Deno** (to run the TypeScript) and **a Chrome
-binary that will expose a DevTools port**. Everything else is resolved for you.
+The harness needs two things: **Node.js 22.18 or newer** (to run the
+TypeScript) and **a Chrome binary that will expose a DevTools port**.
+Everything else is resolved for you. There is no build step and nothing to
+`npm install`: Node runs the `.ts` sources directly and the harness uses only
+Node built-ins.
 
 ```bash
 git clone https://github.com/PaulKinlan/web-resilience
@@ -9,14 +12,14 @@ cd web-resilience
 ./bin/wr doctor
 ```
 
-`doctor` is the contract. It checks Deno, locates Chrome, and then actually
+`doctor` is the contract. It checks Node, locates Chrome, and then actually
 launches it and completes a CDP handshake — because "Chrome is installed" and
 "Chrome will let you drive it" are different questions on a managed machine.
 
 ```
 web-resilience doctor
 
-✓ deno: 2.9.0 (aarch64-apple-darwin)
+✓ node: 24.11.0 (darwin-arm64)
 ✓ harness home: /Users/you/Code/web-resilience
 ✓ chrome: ~/.cache/puppeteer/chrome/mac_arm-149.0.7827.22/... (via chrome-for-testing)
 ✓ cdp handshake: Chrome/149.0.7827.22
@@ -64,18 +67,28 @@ resolves correctly regardless of where the skill file lives.
 
 This is the environment the install path was designed around.
 
-### Deno
+### Node
 
-`bin/wr` finds Deno even when it is not on a non-interactive shell's `PATH` —
-the official installer appends to `.zshrc`, which agent shells never read. It
-checks `$DENO`, `PATH`, `~/.deno/bin`, Homebrew, `/usr/local/bin`,
-`~/.local/bin` and `/usr/bin`, in that order.
+`bin/wr` finds Node even when it is not on a non-interactive shell's `PATH` —
+version managers (nvm, fnm, volta) hook into `.zshrc`/`.bashrc`, which agent
+shells never read. It checks `$NODE`, `PATH`, `$NVM_BIN`, `~/.volta/bin`, the
+fnm default alias, Homebrew, `/usr/local/bin`, `~/.local/bin`, `/usr/bin` and
+`~/.nvm/versions/node/*`, in that order, and uses the first one that is new
+enough — so a stale system Node does not shadow a usable one.
 
-If Deno cannot be installed system-wide, a user-local install is enough:
+Node **22.18 or newer** is required: that is the first release line that runs
+TypeScript sources without a flag. An older Node is reported, not silently
+used:
+
+```
+error: Node.js 22.18 or newer is required; found 20.11.0 at /usr/bin/node.
+```
+
+If Node cannot be installed system-wide, a user-local install is enough:
 
 ```bash
-curl -fsSL https://deno.land/install.sh | sh     # installs to ~/.deno
-export DENO=/path/to/deno                        # or point at any binary
+# unpack an official tarball from https://nodejs.org/en/download anywhere
+export NODE=/path/to/node                        # then point at the binary
 ```
 
 ### Chrome, and the policy that breaks CDP
@@ -114,7 +127,15 @@ Chrome resolution order:
 - **Network egress**: auditing an external URL needs egress to that host.
   Local fixtures (`wr serve`) need none — a good first smoke test.
 - **Temp directories**: reports default to `/tmp`; pass `--out` to redirect if
-  `/tmp` is noexec or monitored.
+  `/tmp` is noexec or monitored. Chrome's profile is separate: a throwaway
+  `wr-chrome-*` directory under the OS temp dir, created per launch and removed
+  when that Chrome closes (including on Ctrl-C, `SIGTERM` or a harness error).
+  Set `TMPDIR` to put it somewhere else.
+- **Keychain / keyring prompts**: Chrome is always started with
+  `--use-mock-keychain --password-store=basic`, so it does not use the OS
+  credential store. Without those flags Chrome for Testing on macOS can ask
+  for your login (Keychain) password when it starts — and an audit starts it
+  many times.
 
 ## Verify the install
 

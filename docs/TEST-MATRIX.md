@@ -166,8 +166,8 @@ buttons, links) or user-described:
 ## Running it
 
 ```bash
-deno run -A harness/run-scenario.ts <url> --all --screenshot --out /tmp/audit
-deno run -A eval/run-eval.ts <url> eval/rubrics/<fixture>.json
-deno run -A harness/leak-probe.ts <url> --loops 10
-deno run -A fixtures/serve.ts 8080   # serve the fixtures locally
+node harness/run-scenario.ts <url> --all --screenshot --out /tmp/audit
+node eval/run-eval.ts <url> eval/rubrics/<fixture>.json
+node harness/leak-probe.ts <url> --loops 10
+node fixtures/serve.ts 8080   # serve the fixtures locally
 ```

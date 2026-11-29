@@ -17,4 +17,4 @@ external stylesheets with no fallback.
 4. CSS containment + `content-visibility` for resilience/perf.
 
 ## Re-verify
-`deno run -A harness/run-scenario.ts <url> --scenario block-css --screenshot` — pass: text readable + ordered; interactions still discoverable.
+`node harness/run-scenario.ts <url> --scenario block-css --screenshot` — pass: text readable + ordered; interactions still discoverable.

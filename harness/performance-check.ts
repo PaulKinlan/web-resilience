@@ -1,33 +1,37 @@
 // Real-Chrome performance contract regression (requires a clean committed tree).
-// Start: deno run -A fixtures/serve.ts 8876
-// Run: WR_CHROME=/path/to/chrome deno run -A harness/performance-check.ts \
+// Start: node fixtures/serve.ts 8876
+// Run: WR_CHROME=/path/to/chrome node harness/performance-check.ts \
 //        http://127.0.0.1:8876/reference/ /tmp/wr-perf-unique-output
-// Use a NEW output directory each time: cold-offline requires a fresh profile.
+// Use a NEW output directory each time, so one run's evidence is never mistaken
+// for another's. (The browser profile is always fresh: see launch.ts.)
 // No fixture/rubric source is modified.
-import { assert, assertEquals } from "@std/assert";
+import assert from "node:assert/strict";
+import { statSync } from "node:fs";
+import { mkdir, writeFile } from "node:fs/promises";
+import { fileURLToPath } from "node:url";
 import { CdpClient } from "./cdpc/cdp-client.ts";
 import { closeChrome, launchChrome } from "./launch.ts";
 import { capturePerf, primeServiceWorker, runScenario } from "./audit.ts";
 import { SCENARIOS } from "./scenarios.ts";
 import type { InteractionPlan } from "./interactions.ts";
+import { args, runCommand } from "./runtime.ts";
 import type { ScenarioReport } from "./types.ts";
 
-const [url, outDir] = Deno.args;
+const [url, outDir] = args;
 assert(url && outDir, "fixture URL and fresh output directory required");
-const git = async (...args: string[]) => {
-  const result = await new Deno.Command("git", {
-    cwd: new URL("../", import.meta.url),
-    args,
-    stdout: "piped",
-  }).output();
-  assert(result.success);
-  return new TextDecoder().decode(result.stdout).trim();
+const git = async (...gitArgs: string[]) => {
+  const result = await runCommand("git", gitArgs, {
+    cwd: fileURLToPath(new URL("../", import.meta.url)),
+  });
+  assert(result.code === 0);
+  return result.stdout.trim();
 };
 const candidateCommit = await git("rev-parse", "HEAD");
-assertEquals(await git("status", "--porcelain"), "", "candidate must be clean");
-// Refuse to reuse a browser profile: otherwise the cold-offline control lies.
-await Deno.mkdir(outDir);
-const { proc, wsUrl, binary } = await launchChrome(`${outDir}/.chrome`);
+assert.deepStrictEqual(await git("status", "--porcelain"), "", "candidate must be clean");
+// Refuse to reuse an output directory. The cold-offline control also needs a
+// fresh browser profile, which every launch now gets.
+await mkdir(outDir);
+const { proc, wsUrl, binary } = await launchChrome();
 const cdp = new CdpClient(wsUrl);
 await cdp.ready();
 const send = cdp.send.bind(cdp);
@@ -41,7 +45,7 @@ let currentCase = "cold-offline";
 cdp.send = async (method, params = {}, sessionId, timeoutMs) => {
   if (method === "Input.dispatchMouseEvent" && params.type === "mousePressed") {
     const shot = await send("Page.captureScreenshot", { format: "png" }, sessionId);
-    await Deno.writeFile(
+    await writeFile(
       `${outDir}/${currentCase}/before-click.png`,
       Uint8Array.from(atob(String(shot.data)), (c) => c.charCodeAt(0)),
     );
@@ -97,14 +101,14 @@ cdp.send = async (method, params = {}, sessionId, timeoutMs) => {
 
 function checkPerf(report: ScenarioReport, oracle: Record<string, unknown>) {
   assert(!report.harnessError && !report.crashDetected);
-  assertEquals(report.extra.injectionErrors, []);
+  assert.deepStrictEqual(report.extra.injectionErrors, []);
   assert(Object.keys(report.perf.metrics).length > 10, "real nonempty CDP map");
-  assertEquals(
+  assert.deepStrictEqual(
     Object.keys(report.perf.metrics).sort(),
     oracle.metricNames,
     "retain every native metric",
   );
-  assertEquals(
+  assert.deepStrictEqual(
     report.perf.nav,
     oracle.nav,
     "timings match independent native paint/shift/navigation entries",
@@ -113,14 +117,14 @@ function checkPerf(report: ScenarioReport, oracle: Record<string, unknown>) {
   assert(nav.fcp !== null && nav.fcp > 0 && nav.lcp !== null && nav.lcp > 0);
   assert(nav.cls !== null && nav.cls >= 0);
   assert(nav.fcp !== oracle.responseStart, "FCP must not be responseStart");
-  assertEquals([
+  assert.deepStrictEqual([
     report.perf.fcpMs,
     report.perf.lcpMs,
     report.perf.cls,
     report.perf.domContentLoadedMs,
     report.perf.loadMs,
   ], [nav.fcp, nav.lcp, nav.cls, nav.dcl, nav.load]);
-  assert(report.screenshotPath && Deno.statSync(report.screenshotPath).size > 1000);
+  assert(report.screenshotPath && statSync(report.screenshotPath).size > 1000);
 }
 
 const plan: InteractionPlan = {
@@ -139,7 +143,7 @@ try {
   results.chrome = await cdp.send("Browser.getVersion");
   results.binary = binary;
   // Calibration: without an installed worker/cache, offline cannot load the app.
-  await Deno.mkdir(`${outDir}/cold-offline`);
+  await mkdir(`${outDir}/cold-offline`);
   const cold = await runScenario(cdp, SCENARIOS.find((s) => s.id === "offline")!, {
     url,
     outDir: `${outDir}/cold-offline`,
@@ -155,7 +159,7 @@ try {
     currentCase = scenario;
     if (scenario === "offline") await primeServiceWorker(cdp, url);
     const dir = `${outDir}/${scenario}`;
-    await Deno.mkdir(dir, { recursive: true });
+    await mkdir(dir, { recursive: true });
     const report = await runScenario(cdp, SCENARIOS.find((s) => s.id === scenario)!, {
       url,
       outDir: dir,
@@ -171,8 +175,8 @@ try {
       /Welcome!|You're offline/.test(String(oracle.statusText)),
       "Join visibly changes the UI",
     );
-    if (scenario === "offline") assertEquals(oracle.swControlled, true);
-    await Deno.writeTextFile(
+    if (scenario === "offline") assert.deepStrictEqual(oracle.swControlled, true);
+    await writeFile(
       `${dir}/report.json`,
       JSON.stringify({ report, oracle }, null, 2),
     );
@@ -192,7 +196,7 @@ try {
     </script>`;
   currentCase = "measurement-probe";
   const dir = `${outDir}/measurement-probe`;
-  await Deno.mkdir(dir, { recursive: true });
+  await mkdir(dir, { recursive: true });
   const probe = await runScenario(cdp, SCENARIOS.find((s) => s.id === "baseline")!, {
     url: `data:text/html,${encodeURIComponent(html)}`,
     outDir: dir,
@@ -220,7 +224,7 @@ try {
   const missing = await capturePerf((method, params) =>
     cdp.send(method, params, lastSession)
   );
-  assertEquals(missing, {
+  assert.deepStrictEqual(missing, {
     metrics: {},
     nav: { fcp: null, lcp: null, cls: null, dcl: null, load: null },
     fcpMs: null,
@@ -230,14 +234,14 @@ try {
     loadMs: null,
   });
   results.closedTarget = missing;
-  assertEquals(await git("rev-parse", "HEAD"), candidateCommit);
-  assertEquals(await git("status", "--porcelain"), "");
+  assert.deepStrictEqual(await git("rev-parse", "HEAD"), candidateCommit);
+  assert.deepStrictEqual(await git("status", "--porcelain"), "");
   results.status = "PASS";
   console.log(
     "PASS: baseline + primed offline Join journeys; native metric/FCP/LCP/CLS parity; measured zero vs missing null; late LCP; non-input/input shifts; closed real target defaults.",
   );
 } finally {
-  await Deno.writeTextFile(`${outDir}/evidence.json`, JSON.stringify(results, null, 2));
+  await writeFile(`${outDir}/evidence.json`, JSON.stringify(results, null, 2));
   cdp.close();
   await closeChrome(proc);
 }

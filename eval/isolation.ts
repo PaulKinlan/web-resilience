@@ -10,6 +10,10 @@
 // set fails the round. The frozen set always includes eval/ (the rubrics and
 // the scorer) and fixtures/ (the ground truth the rubrics describe).
 
+// Node built-ins only, on purpose: the guard must not import anything a
+// mutator is allowed to rewrite.
+import { execFile } from "node:child_process";
+
 /** What a given objective is allowed to rewrite. */
 export interface IsolationPolicy {
   /** Path prefixes the mutator may add to, edit, or delete. */
@@ -88,16 +92,26 @@ export async function checkWorktree(
   dir: string,
   isolation: IsolationPolicy,
 ): Promise<IsolationResult> {
-  const status = new Deno.Command("git", {
-    args: ["-C", dir, "status", "--porcelain=v1", "-z", "--untracked-files=all"],
-    stdout: "piped",
-    stderr: "piped",
+  const { ok, stdout, stderr } = await new Promise<
+    { ok: boolean; stdout: string; stderr: string }
+  >((resolve, reject) => {
+    execFile(
+      "git",
+      ["-C", dir, "status", "--porcelain=v1", "-z", "--untracked-files=all"],
+      // No output cap: a truncated status is a guard with a hole in it.
+      { encoding: "utf8", maxBuffer: Infinity },
+      (error, stdout, stderr) => {
+        // A numeric code is git exiting non-zero. Anything else (git missing,
+        // killed by a signal) never produced a status at all.
+        if (error && typeof error.code !== "number") return reject(error);
+        resolve({ ok: !error, stdout, stderr });
+      },
+    );
   });
-  const { code, stdout, stderr } = await status.output();
-  if (code !== 0) {
-    throw new Error(`git status failed in ${dir}: ${new TextDecoder().decode(stderr)}`);
+  if (!ok) {
+    throw new Error(`git status failed in ${dir}: ${stderr}`);
   }
-  return checkPaths(parsePorcelainZ(new TextDecoder().decode(stdout)), isolation);
+  return checkPaths(parsePorcelainZ(stdout), isolation);
 }
 
 export function describeViolations(result: IsolationResult): string {
