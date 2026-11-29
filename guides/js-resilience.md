@@ -29,7 +29,7 @@ throws kill the entire init chain (one bad feature = everything dead).
 
 ## Re-verify
 ```bash
-deno run -A harness/run-scenario.ts <url> --scenario block-js --screenshot
+node harness/run-scenario.ts <url> --scenario block-js --screenshot
 # pass: core content visible + usable; the only console errors are the blocked
 # script load itself, not app crashes.
 ```

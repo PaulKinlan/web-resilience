@@ -20,4 +20,4 @@ changing the SW URL, over-precaching, waiting-worker confusion.
    (the no-SW path is a first-class state).
 
 ## Re-verify
-`deno run -A harness/run-scenario.ts <url> --scenario sw-bypass` + `sw-stop` — pass: page fully functional without the SW.
+`node harness/run-scenario.ts <url> --scenario sw-bypass` + `sw-stop` — pass: page fully functional without the SW.

@@ -1,4 +1,5 @@
-import { assertEquals } from "@std/assert";
+import assert from "node:assert/strict";
+import { test } from "node:test";
 import { type Rubric, scoreAudit } from "./score.ts";
 import type { AuditReport, ScenarioReport } from "../harness/types.ts";
 
@@ -46,7 +47,7 @@ const rubric: Rubric = {
   }],
 };
 
-Deno.test("an incomplete matrix is counted, not hidden", () => {
+test("an incomplete matrix is counted, not hidden", () => {
   // The real failure this guards: 24 of 46 scenarios never ran, yet every
   // rubric finding lived in the 22 that did, so the audit scored a clean pass.
   const score = scoreAudit(
@@ -60,24 +61,24 @@ Deno.test("an incomplete matrix is counted, not hidden", () => {
     ]),
     rubric,
   );
-  assertEquals(score.matched, 1);
-  assertEquals(score.recall, 1); // the rubric looks perfectly satisfied...
-  assertEquals(score.scenariosUnrun, 2); // ...but two thirds of the run is missing
-  assertEquals(score.scenariosRun, 1);
+  assert.deepStrictEqual(score.matched, 1);
+  assert.deepStrictEqual(score.recall, 1); // the rubric looks perfectly satisfied...
+  assert.deepStrictEqual(score.scenariosUnrun, 2); // ...but two thirds of the run is missing
+  assert.deepStrictEqual(score.scenariosRun, 1);
 });
 
-Deno.test("a complete matrix reports zero unrun", () => {
+test("a complete matrix reports zero unrun", () => {
   const score = scoreAudit(
     report([
       scenario({ scenario: "offline", pageTextSample: "ERR_INTERNET_DISCONNECTED" }),
     ]),
     rubric,
   );
-  assertEquals(score.scenariosUnrun, 0);
-  assertEquals(score.scenariosRun, 1);
+  assert.deepStrictEqual(score.scenariosUnrun, 0);
+  assert.deepStrictEqual(score.scenariosRun, 1);
 });
 
-Deno.test("browser logs are matchable, so CSP findings are scoreable", () => {
+test("browser logs are matchable, so CSP findings are scoreable", () => {
   // CSP violations arrive only via Log.entryAdded. Before browserLogs was
   // captured and included in the matchable text, this scored zero.
   const cspRubric: Rubric = {
@@ -105,10 +106,10 @@ Deno.test("browser logs are matchable, so CSP findings are scoreable", () => {
     ]),
     cspRubric,
   );
-  assertEquals(score.matched, 1);
+  assert.deepStrictEqual(score.matched, 1);
 });
 
-Deno.test("a finding that only restates the baseline is marked hollow", () => {
+test("a finding that only restates the baseline is marked hollow", () => {
   // The real case: reference/ref-offline-shell asserted the site's own title
   // appears under `offline`. It does — it also appears with nothing injected,
   // and the offline scenario's report was byte-identical to baseline. The
@@ -133,12 +134,12 @@ Deno.test("a finding that only restates the baseline is marked hollow", () => {
     ]),
     hollowRubric,
   );
-  assertEquals(score.matched, 1); // still scores...
-  assertEquals(score.strength.hollow, 1); // ...on no evidence at all
-  assertEquals(score.hollowFindings, ["shell-renders"]);
+  assert.deepStrictEqual(score.matched, 1); // still scores...
+  assert.deepStrictEqual(score.strength.hollow, 1); // ...on no evidence at all
+  assert.deepStrictEqual(score.hollowFindings, ["shell-renders"]);
 });
 
-Deno.test("surviving a failure that demonstrably happened is not hollow", () => {
+test("surviving a failure that demonstrably happened is not hollow", () => {
   // Same assertion, but the scenario left a mark. The site really did keep
   // rendering through a real failure, which is a weaker claim than `strong`
   // but an honest one — and must not be lumped in with the hollow entries.
@@ -171,11 +172,11 @@ Deno.test("surviving a failure that demonstrably happened is not hollow", () => 
     ]),
     hollowRubric,
   );
-  assertEquals(score.strength.hollow, 0);
-  assertEquals(score.strength.survives, 1);
+  assert.deepStrictEqual(score.strength.hollow, 0);
+  assert.deepStrictEqual(score.strength.survives, 1);
 });
 
-Deno.test("a signal absent at baseline and present under failure is strong", () => {
+test("a signal absent at baseline and present under failure is strong", () => {
   const score = scoreAudit(
     report([
       scenario({ scenario: "baseline", pageTextSample: "all good" }),
@@ -183,8 +184,8 @@ Deno.test("a signal absent at baseline and present under failure is strong", () 
     ]),
     rubric,
   );
-  assertEquals(score.strength.strong, 1);
-  assertEquals(score.strength.hollow, 0);
+  assert.deepStrictEqual(score.strength.strong, 1);
+  assert.deepStrictEqual(score.strength.hollow, 0);
 });
 
 // The harness must not be able to vouch for the site.
@@ -211,7 +212,7 @@ const sameTextRubric: Rubric = {
   }],
 };
 
-Deno.test("a harness injection error is not evidence that the site did something", () => {
+test("a harness injection error is not evidence that the site did something", () => {
   const score = scoreAudit(
     report([
       scenario({ scenario: "baseline", pageTextSample: "all good" }),
@@ -223,13 +224,13 @@ Deno.test("a harness injection error is not evidence that the site did something
     ]),
     sameTextRubric,
   );
-  assertEquals(score.strength.hollow, 1);
-  assertEquals(score.strength.survives, 0);
+  assert.deepStrictEqual(score.strength.hollow, 1);
+  assert.deepStrictEqual(score.strength.survives, 0);
 });
 
 // The complement: everything in `extra` that is not harness bookkeeping still
 // counts. Permission state is something the browser told us about the page.
-Deno.test("non-diagnostic extra fields still distinguish a scenario from baseline", () => {
+test("non-diagnostic extra fields still distinguish a scenario from baseline", () => {
   const score = scoreAudit(
     report([
       scenario({
@@ -245,6 +246,6 @@ Deno.test("non-diagnostic extra fields still distinguish a scenario from baselin
     ]),
     sameTextRubric,
   );
-  assertEquals(score.strength.survives, 1);
-  assertEquals(score.strength.hollow, 0);
+  assert.deepStrictEqual(score.strength.survives, 1);
+  assert.deepStrictEqual(score.strength.hollow, 0);
 });

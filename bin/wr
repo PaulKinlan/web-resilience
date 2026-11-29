@@ -2,8 +2,8 @@
 # wr — the single entry point for the web-resilience harness.
 #
 # Exists so that nothing else (skills, docs, CI, your shell history) has to
-# hardcode a path to Deno or to this checkout. Skills invoke `wr audit ...`;
-# where Deno lives and where the repo is cloned stays a local detail.
+# hardcode a path to Node or to this checkout. Skills invoke `wr audit ...`;
+# where Node lives and where the repo is cloned stays a local detail.
 #
 # POSIX sh on purpose: corp machines vary wildly in what shell and what
 # GNU/BSD coreutils flavour is available.
@@ -30,45 +30,89 @@ BIN_DIR=$(resolve_dir "$0")
 WEB_RESILIENCE_HOME=${WEB_RESILIENCE_HOME:-$(dirname "$BIN_DIR")}
 export WEB_RESILIENCE_HOME
 
-# --- locate deno -------------------------------------------------------------
-# `command -v` misses installs that are only on the PATH of an interactive
-# login shell (the deno installer appends to .zshrc, which a non-interactive
-# agent shell never reads) — hence the explicit fallbacks.
-find_deno() {
-  if [ -n "${DENO:-}" ] && [ -x "$DENO" ]; then
-    printf '%s' "$DENO"
-    return 0
-  fi
-  if command -v deno >/dev/null 2>&1; then
-    command -v deno
-    return 0
-  fi
-  for candidate in \
-    "$HOME/.deno/bin/deno" \
-    "/opt/homebrew/bin/deno" \
-    "/usr/local/bin/deno" \
-    "$HOME/.local/bin/deno" \
-    "/usr/bin/deno"; do
-    if [ -x "$candidate" ]; then
-      printf '%s' "$candidate"
+# --- locate node -------------------------------------------------------------
+# The harness is TypeScript that Node runs directly (type stripping), which
+# needs Node 22.18 or newer. `command -v` misses installs that are only on the
+# PATH of an interactive login shell (nvm, fnm and volta hook into .zshrc or
+# .bashrc, which a non-interactive agent shell never reads) — hence the
+# explicit fallbacks. The first candidate that is new enough wins, so a stale
+# system node on the PATH does not shadow a usable one elsewhere.
+MIN_NODE_MAJOR=22
+MIN_NODE_MINOR=18
+
+node_version() {
+  "$1" -p 'process.versions.node' 2>/dev/null
+}
+
+version_ok() {
+  major=${1%%.*}
+  rest=${1#*.}
+  minor=${rest%%.*}
+  case "$major$minor" in
+    '' | *[!0-9]*) return 1 ;;
+  esac
+  [ "$major" -gt "$MIN_NODE_MAJOR" ] ||
+    { [ "$major" -eq "$MIN_NODE_MAJOR" ] && [ "$minor" -ge "$MIN_NODE_MINOR" ]; }
+}
+
+# Sets NODE_BIN on success. On failure, TOO_OLD names the first binary that
+# was found but rejected (empty when there was no node at all).
+NODE_BIN=
+TOO_OLD=
+find_node() {
+  # An explicit override always wins — and is never silently replaced.
+  if [ -n "${NODE:-}" ] && [ -x "$NODE" ]; then
+    version=$(node_version "$NODE") || version=
+    if version_ok "$version"; then
+      NODE_BIN=$NODE
       return 0
     fi
+    TOO_OLD="${version:-an unknown version} at $NODE (from \$NODE)"
+    return 1
+  fi
+
+  on_path=$(command -v node 2>/dev/null) || on_path=
+  for candidate in \
+    "$on_path" \
+    "${NVM_BIN:+$NVM_BIN/node}" \
+    "$HOME/.volta/bin/node" \
+    "$HOME/.local/share/fnm/aliases/default/bin/node" \
+    "/opt/homebrew/bin/node" \
+    "/usr/local/bin/node" \
+    "$HOME/.local/bin/node" \
+    "/usr/bin/node" \
+    "$HOME"/.nvm/versions/node/*/bin/node; do
+    [ -n "$candidate" ] && [ -x "$candidate" ] || continue
+    version=$(node_version "$candidate") || continue
+    if version_ok "$version"; then
+      NODE_BIN=$candidate
+      return 0
+    fi
+    [ -n "$TOO_OLD" ] || TOO_OLD="$version at $candidate"
   done
   return 1
 }
 
-if ! DENO_BIN=$(find_deno); then
+if ! find_node; then
+  if [ -n "$TOO_OLD" ]; then
+    echo "error: Node.js $MIN_NODE_MAJOR.$MIN_NODE_MINOR or newer is required; found $TOO_OLD." >&2
+    echo >&2
+    echo "The harness runs its TypeScript sources directly, which older Node cannot do." >&2
+    status=1
+  else
+    echo "error: node not found (Node.js $MIN_NODE_MAJOR.$MIN_NODE_MINOR or newer is required)." >&2
+    status=127
+  fi
   cat >&2 <<'EOF'
-error: deno not found.
 
 Install one of:
-  brew install deno
-  curl -fsSL https://deno.land/install.sh | sh
+  brew install node
+  https://nodejs.org/en/download
 
 Or point at an existing binary:
-  export DENO=/path/to/deno
+  export NODE=/path/to/node
 EOF
-  exit 127
+  exit "$status"
 fi
 
 usage() {
@@ -89,14 +133,15 @@ wr — web resilience harness
   wr audit <url> --scenario offline,dns-fail --prime
 
 home: $WEB_RESILIENCE_HOME
-deno: $DENO_BIN
+node: $NODE_BIN
 EOF
 }
 
 run() {
   script=$1
   shift
-  exec "$DENO_BIN" run -A "$WEB_RESILIENCE_HOME/$script" "$@"
+  exec "$NODE_BIN" --disable-warning=ExperimentalWarning \
+    "$WEB_RESILIENCE_HOME/$script" "$@"
 }
 
 command=${1:-help}

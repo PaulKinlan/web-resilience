@@ -17,6 +17,9 @@
 //   wr vision /tmp/audit-site                 # annotate an existing audit.json
 //   wr vision /tmp/audit-site --model gemini-3.5-flash
 
+import { readFile, writeFile } from "node:fs/promises";
+import process from "node:process";
+import { args, exit, isMain } from "./runtime.ts";
 import type { AuditReport, ScenarioReport } from "./types.ts";
 
 /** Model families that accept image input. The list moves; keep it permissive. */
@@ -109,8 +112,8 @@ const RESPONSE_SCHEMA = {
 };
 
 function apiKeyFrom(options: VisionOptions): string | undefined {
-  return options.apiKey ?? Deno.env.get("GEMINI_API_KEY") ??
-    Deno.env.get("GOOGLE_API_KEY") ?? undefined;
+  return options.apiKey ?? process.env.GEMINI_API_KEY ??
+    process.env.GOOGLE_API_KEY ?? undefined;
 }
 
 /** Route one screenshot to Gemini. Returns a structured, never-throwing result. */
@@ -118,7 +121,7 @@ export async function analyseScreenshot(
   path: string,
   options: VisionOptions = {},
 ): Promise<VisionResult> {
-  const model = options.model ?? Deno.env.get("WR_VISION_MODEL") ?? DEFAULT_MODEL;
+  const model = options.model ?? process.env.WR_VISION_MODEL ?? DEFAULT_MODEL;
   const key = apiKeyFrom(options);
   const base: VisionResult = { provider: "gemini", model, analyzed: false };
 
@@ -134,7 +137,7 @@ export async function analyseScreenshot(
 
   let image: Uint8Array;
   try {
-    image = await Deno.readFile(path);
+    image = await readFile(path);
   } catch (error) {
     return { ...base, skipped: `screenshot unreadable: ${String(error)}` };
   }
@@ -214,7 +217,7 @@ export async function annotateAudit(
   auditPath: string,
   options: VisionOptions = {},
 ): Promise<{ analyzed: number; skipped: number }> {
-  const report = JSON.parse(await Deno.readTextFile(auditPath)) as AuditReport;
+  const report = JSON.parse(await readFile(auditPath, "utf8")) as AuditReport;
   let analyzed = 0;
   let skipped = 0;
 
@@ -236,7 +239,7 @@ export async function annotateAudit(
     );
   }
 
-  await Deno.writeTextFile(auditPath, JSON.stringify(report, null, 2));
+  await writeFile(auditPath, JSON.stringify(report, null, 2));
   return { analyzed, skipped };
 }
 
@@ -258,19 +261,19 @@ ALSO records: page text sample, network failures, console errors, font status,
 and perf metrics — so the audit remains effective without vision. CLI users can
 run \`wr vision <audit-dir>\` to analyse the screenshots with Gemini.`;
 
-if (import.meta.main) {
-  const target = Deno.args[0];
+if (isMain(import.meta.url)) {
+  const target = args[0];
   if (!target) {
     console.error("usage: vision <audit-dir|audit.json> [--model <name>]");
-    Deno.exit(1);
+    process.exit(1);
   }
-  const modelIndex = Deno.args.indexOf("--model");
-  const model = modelIndex === -1 ? undefined : Deno.args[modelIndex + 1];
+  const modelIndex = args.indexOf("--model");
+  const model = modelIndex === -1 ? undefined : args[modelIndex + 1];
 
   const auditPath = target.endsWith(".json") ? target : `${target}/audit.json`;
   const summary = await annotateAudit(auditPath, { model });
   console.log(
     `\nvision: ${summary.analyzed} analyzed, ${summary.skipped} skipped → ${auditPath}`,
   );
-  Deno.exit(0);
+  await exit(0);
 }

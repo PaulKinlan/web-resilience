@@ -27,6 +27,6 @@ Pages assume they can run timers/network in the background and persist at
 
 ## Re-verify
 ```bash
-deno run -A harness/run-scenario.ts <url> --scenario backgrounded
+node harness/run-scenario.ts <url> --scenario backgrounded
 # pass: state persisted across freeze/resume; no timer storm on resume
 ```

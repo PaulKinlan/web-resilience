@@ -22,6 +22,9 @@
 // the change would not even reach the page being measured, and the round would
 // be incoherent as well as dishonest.
 
+import { mkdir, readFile } from "node:fs/promises";
+import process from "node:process";
+import { runCommand } from "../harness/runtime.ts";
 import { parseFindings, scoreFindings } from "./findings.ts";
 import type { Rubric, Score } from "./score.ts";
 
@@ -61,21 +64,15 @@ async function run(
   cwd: string,
   env: Record<string, string> = {},
 ): Promise<{ code: number; stdout: string; stderr: string }> {
-  const child = new Deno.Command(cmd[0], {
-    args: cmd.slice(1),
+  return await runCommand(cmd[0], cmd.slice(1), {
     cwd,
-    env: { ...Deno.env.toObject(), ...env },
-    stdout: "piped",
-    stderr: "piped",
+    env: { ...process.env, ...env },
   });
-  const { code, stdout, stderr } = await child.output();
-  const decode = new TextDecoder();
-  return { code, stdout: decode.decode(stdout), stderr: decode.decode(stderr) };
 }
 
 async function readJson<T>(path: string): Promise<T | null> {
   try {
-    return JSON.parse(await Deno.readTextFile(path)) as T;
+    return JSON.parse(await readFile(path, "utf8")) as T;
   } catch {
     return null;
   }
@@ -164,7 +161,7 @@ export const skillObjective: Objective = {
 
     for (const fixture of ctx.fixtures) {
       const outDir = `${ctx.outDir}/${fixture.name}`;
-      await Deno.mkdir(outDir, { recursive: true });
+      await mkdir(outDir, { recursive: true });
       const findingsPath = `${outDir}/findings.json`;
 
       const result = await run(["sh", "-c", ctx.agentCmd], ctx.dir, {
@@ -177,7 +174,7 @@ export const skillObjective: Objective = {
 
       let contents: string;
       try {
-        contents = await Deno.readTextFile(findingsPath);
+        contents = await readFile(findingsPath, "utf8");
       } catch {
         perFixture[fixture.name] = {
           error: "agent produced no findings report",
@@ -189,7 +186,7 @@ export const skillObjective: Objective = {
       }
 
       const rubric = JSON.parse(
-        await Deno.readTextFile(`${ctx.dir}/${fixture.rubric}`),
+        await readFile(`${ctx.dir}/${fixture.rubric}`, "utf8"),
       ) as Rubric;
 
       try {

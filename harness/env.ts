@@ -13,6 +13,10 @@
 // Nothing here throws until you actually ask for a path — `probeChrome()`
 // returns the full picture so `wr doctor` can explain what is missing.
 
+import { type Dirent, readdirSync, statSync } from "node:fs";
+import process from "node:process";
+import { fileURLToPath } from "node:url";
+
 export type Platform = "darwin" | "linux" | "windows";
 
 export interface ChromeCandidate {
@@ -30,23 +34,23 @@ export interface ChromeProbe {
 }
 
 export function platform(): Platform {
-  const os = Deno.build.os;
+  const os = process.platform;
   if (os === "darwin") return "darwin";
-  if (os === "windows") return "windows";
+  if (os === "win32") return "windows";
   return "linux";
 }
 
 function exists(path: string): boolean {
   try {
-    const st = Deno.statSync(path);
-    return st.isFile || st.isSymlink;
+    // statSync follows symlinks, so a link to a binary counts as the binary.
+    return statSync(path).isFile();
   } catch {
     return false;
   }
 }
 
 function homeDir(): string {
-  return Deno.env.get("HOME") ?? Deno.env.get("USERPROFILE") ?? "";
+  return process.env.HOME ?? process.env.USERPROFILE ?? "";
 }
 
 /**
@@ -57,7 +61,7 @@ function homeDir(): string {
  */
 export function chromeForTestingCandidates(): string[] {
   const roots = [
-    Deno.env.get("PUPPETEER_CACHE_DIR"),
+    process.env.PUPPETEER_CACHE_DIR,
     `${homeDir()}/.cache/puppeteer`,
     `${homeDir()}/Library/Caches/puppeteer`,
   ].filter((r): r is string => Boolean(r));
@@ -65,14 +69,14 @@ export function chromeForTestingCandidates(): string[] {
   const found: Array<{ version: number[]; path: string }> = [];
   for (const root of roots) {
     for (const flavour of ["chrome", "chrome-headless-shell"]) {
-      let entries: Deno.DirEntry[];
+      let entries: Dirent[];
       try {
-        entries = [...Deno.readDirSync(`${root}/${flavour}`)];
+        entries = readdirSync(`${root}/${flavour}`, { withFileTypes: true });
       } catch {
         continue;
       }
       for (const entry of entries) {
-        if (!entry.isDirectory) continue;
+        if (!entry.isDirectory()) continue;
         // e.g. "mac_arm-148.0.7778.97" → [148, 0, 7778, 97]
         const version = (entry.name.split("-").pop() ?? "")
           .split(".")
@@ -161,7 +165,7 @@ export function probeChrome(): ChromeProbe {
       ["CHROME_PATH", "CHROME_PATH"],
     ] as const
   ) {
-    const value = Deno.env.get(envVar);
+    const value = process.env[envVar];
     if (value) {
       candidates.push({
         path: value,
@@ -221,10 +225,7 @@ export function resolveChrome(): string {
  * checkout lives; otherwise we walk up from this module (harness/env.ts).
  */
 export function harnessHome(): string {
-  const configured = Deno.env.get("WEB_RESILIENCE_HOME");
+  const configured = process.env.WEB_RESILIENCE_HOME;
   if (configured) return configured.replace(/\/+$/, "");
-  return decodeURIComponent(new URL("..", import.meta.url).pathname).replace(
-    /\/+$/,
-    "",
-  );
+  return fileURLToPath(new URL("..", import.meta.url)).replace(/[\\/]+$/, "");
 }

@@ -20,7 +20,7 @@ page. Low-memory devices (the "next billion" market) discard tabs routinely.
 
 ## Re-verify
 ```bash
-deno run -A harness/run-scenario.ts <url> --scenario tab-crash
+node harness/run-scenario.ts <url> --scenario tab-crash
 # pass: after crash + reload, the app restores the prior state (or shows a
 # clear recovery message), not a blank start.
 ```

@@ -31,7 +31,7 @@ when the font finally arrives (CLS).
 
 ## Re-verify
 ```bash
-deno run -A harness/run-scenario.ts <url> --scenario block-fonts --screenshot
+node harness/run-scenario.ts <url> --scenario block-fonts --screenshot
 # pass: the page text is visible (screenshot) + fonts report error but text renders
 ```
 

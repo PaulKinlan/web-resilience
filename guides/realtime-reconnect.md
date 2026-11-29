@@ -19,4 +19,4 @@ events between disconnect and resume are missed.
    connected; idempotent event processing (dedupe by id).
 
 ## Re-verify
-`deno run -A harness/run-scenario.ts <url> --scenario websocket-drop` — pass: reconnect logic observed (no permanent dead state, bounded retries, state resync).
+`node harness/run-scenario.ts <url> --scenario websocket-drop` — pass: reconnect logic observed (no permanent dead state, bounded retries, state resync).

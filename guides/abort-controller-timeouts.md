@@ -29,7 +29,7 @@ user cancellation.
 
 ## Re-verify
 ```bash
-deno run -A harness/run-scenario.ts <url> --scenario throttled-2g
+node harness/run-scenario.ts <url> --scenario throttled-2g
 # pass: fetches fail/abort within a bounded time (no infinite hang in the
 # duration), and AbortError is handled (not in consoleErrors as an error).
 ```

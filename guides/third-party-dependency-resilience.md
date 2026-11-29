@@ -22,4 +22,4 @@ origin is healthy.
 4. `fetchpriority` + preload only first-party criticals.
 
 ## Re-verify
-`deno run -A harness/run-scenario.ts <url> --scenario block-third-party --screenshot` — pass: page fully usable; only non-critical telemetry missing.
+`node harness/run-scenario.ts <url> --scenario block-third-party --screenshot` — pass: page fully usable; only non-critical telemetry missing.

@@ -18,4 +18,4 @@ writes, no rebuild-from-scratch path.
 4. Rebuild from scratch when storage is cleared (no stale-state assumptions).
 
 ## Re-verify
-`deno run -A harness/run-scenario.ts <url> --scenario storage-quota` + `storage-low` + `storage-cleared` — pass: no uncaught storage errors; app works degraded.
+`node harness/run-scenario.ts <url> --scenario storage-quota` + `storage-low` + `storage-cleared` — pass: no uncaught storage errors; app works degraded.

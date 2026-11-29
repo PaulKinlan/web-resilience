@@ -26,9 +26,9 @@ that don't respect the budgets break under the intervention.
 
 ## Re-verify
 ```bash
-deno run -A harness/run-scenario.ts <url> --scenario throttled-2g --screenshot
-deno run -A harness/run-scenario.ts <url> --scenario cpu-20x --screenshot
-deno run -A harness/run-scenario.ts <url> --scenario incognito
+node harness/run-scenario.ts <url> --scenario throttled-2g --screenshot
+node harness/run-scenario.ts <url> --scenario cpu-20x --screenshot
+node harness/run-scenario.ts <url> --scenario incognito
 # pass: content loads under throttle/cpu; storage failures are caught; no
 # intervention removal in the capture.
 ```

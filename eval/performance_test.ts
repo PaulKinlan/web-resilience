@@ -1,4 +1,5 @@
-import { assertEquals } from "@std/assert";
+import assert from "node:assert/strict";
+import { test } from "node:test";
 import { capturePerf } from "../harness/audit.ts";
 import type { NavigationPerfMetrics } from "../harness/types.ts";
 
@@ -12,7 +13,7 @@ const empty = {
   loadMs: null,
 };
 
-Deno.test("performance report retains every raw metric and mirrors nav, including zero", async () => {
+test("performance report retains every raw metric and mirrors nav, including zero", async () => {
   const nav: NavigationPerfMetrics = { fcp: 12, lcp: 24, cls: 0, dcl: 8, load: 9 };
   const perf = await capturePerf((method) =>
     Promise.resolve(
@@ -23,7 +24,7 @@ Deno.test("performance report retains every raw metric and mirrors nav, includin
         : { result: { value: nav } },
     )
   );
-  assertEquals(perf, {
+  assert.deepStrictEqual(perf, {
     metrics: { Timestamp: 42, FutureMetric: 0 },
     nav,
     fcpMs: 12,
@@ -34,17 +35,17 @@ Deno.test("performance report retains every raw metric and mirrors nav, includin
   });
 });
 
-Deno.test("performance capture failure returns a complete null report, never measured zero", async () => {
+test("performance capture failure returns a complete null report, never measured zero", async () => {
   for (const failingMethod of ["Performance.getMetrics", "Runtime.evaluate"]) {
     const perf = await capturePerf((method) => {
       if (method === failingMethod) return Promise.reject(new Error("target gone"));
       return Promise.resolve({ metrics: [{ name: "Timestamp", value: 42 }] });
     });
-    assertEquals(perf, empty);
+    assert.deepStrictEqual(perf, empty);
   }
 });
 
-Deno.test("a page-side exception does not manufacture measured timings", async () => {
+test("a page-side exception does not manufacture measured timings", async () => {
   const perf = await capturePerf((method) =>
     Promise.resolve(
       method === "Performance.getMetrics"
@@ -52,5 +53,5 @@ Deno.test("a page-side exception does not manufacture measured timings", async (
         : { result: { type: "object", subtype: "error" }, exceptionDetails: {} },
     )
   );
-  assertEquals(perf, empty);
+  assert.deepStrictEqual(perf, empty);
 });

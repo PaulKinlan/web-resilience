@@ -4,9 +4,12 @@
  * scenario's injection was rejected", which are very different findings.
  */
 export class CdpSocketClosed extends Error {
-  constructor(readonly detail: string) {
+  readonly detail: string;
+
+  constructor(detail: string) {
     super(`CDP socket closed: ${detail}`);
     this.name = "CdpSocketClosed";
+    this.detail = detail;
   }
 }
 
@@ -18,7 +21,7 @@ export class CdpClient {
     {
       resolve: (v: Record<string, unknown>) => void;
       reject: (e: Error) => void;
-      timer: number;
+      timer: ReturnType<typeof setTimeout>;
     }
   >();
   #listeners = new Map<
@@ -61,7 +64,7 @@ export class CdpClient {
       );
     };
     this.#socket.onerror = () => {
-      // Deno gives us no detail here; onclose usually follows with a code.
+      // The event carries no detail here; onclose usually follows with a code.
       if (!this.#closedReason) this.#fail("transport error");
     };
   }
@@ -137,7 +140,7 @@ export class CdpClient {
       const timer = setTimeout(() => {
         this.#pending.delete(id);
         reject(new Error(`CDP ${method} timeout`));
-      }, timeoutMs) as unknown as number;
+      }, timeoutMs);
       this.#pending.set(id, { resolve, reject, timer });
       try {
         this.#socket.send(

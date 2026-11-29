@@ -11,5 +11,5 @@ Seeded issues (ground truth for the rubric):
 The `reference/` site is the same app with the issues fixed (font-display swap,
 critical CSS inlined, resilient init, offline SW shell).
 
-Run locally: `deno run -A fixtures/serve.ts <port>` then audit
+Run locally: `node fixtures/serve.ts <port>` then audit
 `http://127.0.0.1:<port>/resilient-club/`.

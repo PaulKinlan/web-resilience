@@ -17,4 +17,4 @@ below-fold media eager-loaded, unoptimized payloads.
 5. `content-visibility` for off-screen sections.
 
 ## Re-verify
-`deno run -A harness/run-scenario.ts <url> --scenario throttled-2g` — pass: LCP asset prioritized, text renders in fallback fonts, no long-empty regions.
+`node harness/run-scenario.ts <url> --scenario throttled-2g` — pass: LCP asset prioritized, text renders in fallback fonts, no long-empty regions.

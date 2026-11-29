@@ -1,0 +1,27 @@
+{
+  "name": "web-resilience",
+  "version": "0.1.0",
+  "private": true,
+  "description": "CDP failure-injection harness, audit/fix skills and eval framework for web resilience.",
+  "license": "Apache-2.0",
+  "type": "module",
+  "engines": {
+    "node": ">=22.18.0"
+  },
+  "scripts": {
+    "doctor": "node harness/doctor.ts",
+    "audit": "node harness/run-scenario.ts",
+    "eval": "node eval/run-eval.ts",
+    "autoresearch": "node eval/autoresearch.ts",
+    "leak": "node harness/leak-probe.ts",
+    "serve": "node fixtures/serve.ts 8080",
+    "check": "tsc --noEmit",
+    "typecheck": "tsc --noEmit",
+    "test": "node --test \"eval/*_test.ts\" \"harness/*_test.ts\"",
+    "ci": "npm run check && npm test"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.5",
+    "typescript": "^5.9.3"
+  }
+}

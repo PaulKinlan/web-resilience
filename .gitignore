@@ -2,3 +2,4 @@
 *.png
 audit.json
 tmp/
+node_modules/

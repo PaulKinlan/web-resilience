@@ -8,7 +8,10 @@
 //
 // The scenario execution itself lives in audit.ts, shared with the eval.
 
+import { readFile, writeFile } from "node:fs/promises";
+import process from "node:process";
 import { runAudit } from "./audit.ts";
+import { args, exit, isMain } from "./runtime.ts";
 import { SCENARIOS } from "./scenarios.ts";
 import { parsePlan } from "./interactions.ts";
 
@@ -35,31 +38,28 @@ function option(args: string[], name: string): string | undefined {
   const value = args[index + 1];
   if (value === undefined || value.startsWith("--")) {
     console.error(`error: --${name} requires a value`);
-    Deno.exit(1);
+    process.exit(1);
   }
   return value;
 }
 
-if (import.meta.main) {
-  const args = Deno.args;
-
+if (isMain(import.meta.url)) {
   // Safety net. A stray rejection anywhere in the CDP plumbing used to abort
   // the process and discard an otherwise-complete audit. Report it loudly,
   // but never let it cost the run.
-  globalThis.addEventListener("unhandledrejection", (event) => {
-    event.preventDefault();
-    console.error(`warning: unhandled rejection ignored: ${event.reason}`);
+  process.on("unhandledRejection", (reason) => {
+    console.error(`warning: unhandled rejection ignored: ${reason}`);
   });
 
   if (flag(args, "list")) {
     for (const s of SCENARIOS) console.log(`${s.id.padEnd(26)} ${s.label}`);
-    Deno.exit(0);
+    await exit(0);
   }
 
   const url = args[0];
   if (!url || url.startsWith("--")) {
     console.error(USAGE);
-    Deno.exit(1);
+    process.exit(1);
   }
 
   const requested = option(args, "scenario");
@@ -71,11 +71,11 @@ if (import.meta.main) {
   if (unknown.length) {
     console.error(`error: unknown scenario(s): ${unknown.join(", ")}`);
     console.error("run with --list to see the matrix");
-    Deno.exit(1);
+    process.exit(1);
   }
 
   const planPath = option(args, "plan");
-  const plan = planPath ? parsePlan(await Deno.readTextFile(planPath)) : undefined;
+  const plan = planPath ? parsePlan(await readFile(planPath, "utf8")) : undefined;
 
   const outDir = option(args, "out") ?? "/tmp/web-resilience-audit";
 
@@ -110,7 +110,7 @@ if (import.meta.main) {
   });
 
   const outPath = `${outDir}/audit.json`;
-  await Deno.writeTextFile(outPath, JSON.stringify(report, null, 2));
+  await writeFile(outPath, JSON.stringify(report, null, 2));
   console.log(`wrote ${outPath}`);
-  Deno.exit(0);
+  await exit(0);
 }
