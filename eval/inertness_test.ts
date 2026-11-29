@@ -106,7 +106,9 @@ Deno.test("an unsupported scenario outranks everything else", () => {
   // what any individual fixture did or did not exercise.
   assertEquals(
     causeOf([
-      scenario("x", { injection: { status: "unsupported", requires: "an HTTPS server" } }),
+      scenario("x", {
+        injection: { status: "unsupported", requires: "an HTTPS server" },
+      }),
     ]),
     "unsupported",
   );
@@ -114,7 +116,9 @@ Deno.test("an unsupported scenario outranks everything else", () => {
 
 Deno.test("a declared capability gap is a fixture problem", () => {
   assertEquals(
-    causeOf([scenario("x", { injection: { status: "unverified", requires: "a WebSocket" } })]),
+    causeOf([
+      scenario("x", { injection: { status: "unverified", requires: "a WebSocket" } }),
+    ]),
     "fixture-gap",
   );
 });
@@ -130,7 +134,10 @@ Deno.test("a confirmed injection with no visible effect is a capture problem", (
 });
 
 Deno.test("no probe and no declared gap is untriaged, not excused", () => {
-  assertEquals(causeOf([scenario("x", { injection: { status: "unverified" } })]), "unknown");
+  assertEquals(
+    causeOf([scenario("x", { injection: { status: "unverified" } })]),
+    "unknown",
+  );
   assertEquals(causeOf([scenario("x")]), "unknown");
 });
 

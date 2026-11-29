@@ -2,7 +2,8 @@ import { assertEquals } from "@std/assert";
 import { checkPaths, parsePorcelainZ, policy } from "./isolation.ts";
 
 Deno.test("parsePorcelainZ reads modified, added and untracked entries", () => {
-  const out = " M skills/web-resilience-audit/SKILL.md\0A  guides/new.md\0?? guides/draft.md\0";
+  const out =
+    " M skills/web-resilience-audit/SKILL.md\0A  guides/new.md\0?? guides/draft.md\0";
   assertEquals(parsePorcelainZ(out), [
     "skills/web-resilience-audit/SKILL.md",
     "guides/new.md",
@@ -59,7 +60,10 @@ Deno.test("an objective cannot unfreeze the ground truth", () => {
 });
 
 Deno.test("changes outside every declared prefix fail", () => {
-  const result = checkPaths(["harness/audit.ts", ".github/workflows/ci.yml"], policy(["skills/"]));
+  const result = checkPaths(
+    ["harness/audit.ts", ".github/workflows/ci.yml"],
+    policy(["skills/"]),
+  );
   assertEquals(result.ok, false);
   assertEquals(result.violations, [".github/workflows/ci.yml", "harness/audit.ts"]);
 });

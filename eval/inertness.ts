@@ -155,11 +155,7 @@ export function classifyInertness(
       const row = verdicts.get(s.scenario) ?? new Map<string, Verdict>();
       row.set(
         fixture,
-        s.harnessError
-          ? "unrun"
-          : fingerprint(s) === base
-          ? "identical"
-          : "differs",
+        s.harnessError ? "unrun" : fingerprint(s) === base ? "identical" : "differs",
       );
       verdicts.set(s.scenario, row);
       byScenario.set(s.scenario, [...(byScenario.get(s.scenario) ?? []), s]);
@@ -253,12 +249,10 @@ if (import.meta.main) {
   );
 
   const EXPLANATION: Record<InertCause, string> = {
-    "not-injected":
-      "HARNESS BUG — the probe proved the failure was never in force",
+    "not-injected": "HARNESS BUG — the probe proved the failure was never in force",
     "unsupported": "NOT IMPLEMENTABLE — CDP cannot express this failure",
     "fixture-gap": "FIXTURE GAP — nothing we test exercises this capability",
-    "not-captured":
-      "INJECTED BUT SILENT — in force, yet nothing we record changed",
+    "not-captured": "INJECTED BUT SILENT — in force, yet nothing we record changed",
     "unknown": "UNTRIAGED — no probe and no declared gap; go and look",
   };
 

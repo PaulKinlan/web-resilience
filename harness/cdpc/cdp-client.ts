@@ -15,7 +15,11 @@ export class CdpClient {
   #next = 1;
   #pending = new Map<
     number,
-    { resolve: (v: Record<string, unknown>) => void; reject: (e: Error) => void; timer: number }
+    {
+      resolve: (v: Record<string, unknown>) => void;
+      reject: (e: Error) => void;
+      timer: number;
+    }
   >();
   #listeners = new Map<
     string,
@@ -64,7 +68,9 @@ export class CdpClient {
 
   /** Event delivery. Listeners may be async; a rejected listener promise used
    * to escape the synchronous try/catch and take the whole process down. */
-  #dispatch(value: { method: string; params?: Record<string, unknown>; sessionId?: string }) {
+  #dispatch(
+    value: { method: string; params?: Record<string, unknown>; sessionId?: string },
+  ) {
     for (const listener of this.#listeners.get(value.method) ?? []) {
       try {
         const result = listener(value.params ?? {}, value.sessionId) as unknown;
@@ -167,10 +173,14 @@ export async function browserWebSocketUrl(
   port: number,
   expectedBrowserPath: string,
 ): Promise<string> {
-  const response = await fetch(`http://127.0.0.1:${port}/json/version`, { redirect: "error" });
+  const response = await fetch(`http://127.0.0.1:${port}/json/version`, {
+    redirect: "error",
+  });
   if (!response.ok) throw new Error("CDP version endpoint denied");
   const value = await response.json();
-  if (typeof value.webSocketDebuggerUrl !== "string") throw new Error("CDP websocket missing");
+  if (typeof value.webSocketDebuggerUrl !== "string") {
+    throw new Error("CDP websocket missing");
+  }
   const url = new URL(value.webSocketDebuggerUrl);
   if (
     url.protocol !== "ws:" || url.hostname !== "127.0.0.1" || Number(url.port) !== port ||

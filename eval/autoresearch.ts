@@ -18,7 +18,7 @@
 //     the champion drift on noise.
 
 import { checkWorktree, describeViolations, policy } from "./isolation.ts";
-import { type Fixture, OBJECTIVES, type Objective } from "./objectives.ts";
+import { type Fixture, type Objective, OBJECTIVES } from "./objectives.ts";
 
 const CHAMPION_REF = "refs/autoresearch/champion";
 
@@ -91,7 +91,9 @@ export async function main() {
   const objective: Objective | undefined = OBJECTIVES[objectiveName];
   if (!objective) {
     console.error(
-      `unknown objective "${objectiveName}" — expected one of: ${Object.keys(OBJECTIVES).join(", ")}`,
+      `unknown objective "${objectiveName}" — expected one of: ${
+        Object.keys(OBJECTIVES).join(", ")
+      }`,
     );
     Deno.exit(1);
   }
@@ -186,7 +188,12 @@ export async function main() {
     const mutation = await mutate(mutator, worktree, context);
     if (!mutation.ok) {
       console.error(`round ${i}: mutator failed\n${mutation.stderr.slice(-2000)}`);
-      history.push({ round: i, value: championValue, champion: false, status: "mutator-failed" });
+      history.push({
+        round: i,
+        value: championValue,
+        champion: false,
+        status: "mutator-failed",
+      });
       if (!keepWorktrees) await removeWorktree(repoRoot, worktree);
       continue;
     }
@@ -209,7 +216,12 @@ export async function main() {
 
     if (isolation.changed.length === 0) {
       console.log(`round ${i}: mutator changed nothing`);
-      history.push({ round: i, value: championValue, champion: false, status: "no-change" });
+      history.push({
+        round: i,
+        value: championValue,
+        champion: false,
+        status: "no-change",
+      });
       if (!keepWorktrees) await removeWorktree(repoRoot, worktree);
       continue;
     }
@@ -233,7 +245,9 @@ export async function main() {
     // champion wander without improving anything.
     const won = result.value > championValue;
     console.log(
-      `round ${i}: ${result.value} vs champion ${championValue} — ${won ? "WIN" : "discarded"}`,
+      `round ${i}: ${result.value} vs champion ${championValue} — ${
+        won ? "WIN" : "discarded"
+      }`,
     );
     console.log(JSON.stringify(result.perFixture, null, 2));
 
@@ -259,23 +273,31 @@ export async function main() {
   const summaryPath = `${workDir}/history.json`;
   await Deno.writeTextFile(
     summaryPath,
-    JSON.stringify({ objective: objective.name, championValue, champion, history }, null, 2),
+    JSON.stringify(
+      { objective: objective.name, championValue, champion, history },
+      null,
+      2,
+    ),
   );
 
   console.log("\n=== summary ===");
   for (const round of history) {
     const mark = round.champion ? "*" : " ";
     console.log(
-      `${mark} round ${String(round.round).padStart(2)}  value ${String(round.value).padStart(4)}  ${round.status}${
-        round.note ? ` — ${round.note}` : ""
-      }`,
+      `${mark} round ${String(round.round).padStart(2)}  value ${
+        String(round.value).padStart(4)
+      }  ${round.status}${round.note ? ` — ${round.note}` : ""}`,
     );
   }
   console.log(`\nhistory: ${summaryPath}`);
 
   const baselineSha = history[0].sha;
   if (champion !== baselineSha) {
-    console.log(`\nchampion: ${champion.slice(0, 8)} (ref ${CHAMPION_REF}), +${championValue - history[0].value}`);
+    console.log(
+      `\nchampion: ${champion.slice(0, 8)} (ref ${CHAMPION_REF}), +${
+        championValue - history[0].value
+      }`,
+    );
     console.log("Nothing has been applied to your working tree. To review:");
     console.log(`  git diff ${baselineSha?.slice(0, 8)}..${CHAMPION_REF}`);
     console.log(`To take it:`);

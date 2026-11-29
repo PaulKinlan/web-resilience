@@ -4,8 +4,8 @@
 //   deno run -A harness/leak-probe.ts <url> [--loops 10] [--steps <interactions.json>]
 
 import { CdpClient } from "./cdpc/cdp-client.ts";
-import { launchChrome, closeChrome } from "./launch.ts";
-import { parsePlan, runPlan, type InteractionPlan } from "./interactions.ts";
+import { closeChrome, launchChrome } from "./launch.ts";
+import { type InteractionPlan, parsePlan, runPlan } from "./interactions.ts";
 
 const url = Deno.args[0];
 if (!url) {
@@ -32,17 +32,27 @@ const plan: InteractionPlan = stepsPath
   ? parsePlan(await Deno.readTextFile(stepsPath))
   : { name: "default", steps: [{ kind: "click", selector: "button" }] };
 
-const { wsUrl, proc } = await launchChrome("/tmp/wr-leak-chrome", ["--enable-leak-detection"]);
+const { wsUrl, proc } = await launchChrome("/tmp/wr-leak-chrome", [
+  "--enable-leak-detection",
+]);
 const cdp = new CdpClient(wsUrl);
 await cdp.ready();
 const page = await cdp.send("Target.createTarget", { url });
-const { sessionId } = await cdp.send("Target.attachToTarget", { targetId: page.targetId, flatten: true });
-const sess = (m: string, p: Record<string, unknown> = {}) => cdp.send(m, p, sessionId as string);
-await sess("Page.enable"); await sess("Runtime.enable");
+const { sessionId } = await cdp.send("Target.attachToTarget", {
+  targetId: page.targetId,
+  flatten: true,
+});
+const sess = (m: string, p: Record<string, unknown> = {}) =>
+  cdp.send(m, p, sessionId as string);
+await sess("Page.enable");
+await sess("Runtime.enable");
 for (let i = 0; i < 60; i++) {
   await new Promise((r) => setTimeout(r, 500));
   try {
-    const st = await sess("Runtime.evaluate", { expression: "document.readyState", returnByValue: true });
+    const st = await sess("Runtime.evaluate", {
+      expression: "document.readyState",
+      returnByValue: true,
+    });
     if ((st.result as { value?: string })?.value === "complete") break;
   } catch { /* target not ready yet */ }
 }
@@ -81,7 +91,9 @@ for (let i = 0; i < loops; i++) {
   await new Promise((r) => setTimeout(r, 400)); // let GC/observers settle
 }
 
-try { await sess("Memory.prepareForLeakDetection"); } catch { /* optional — some headless builds lack it */ }
+try {
+  await sess("Memory.prepareForLeakDetection");
+} catch { /* optional — some headless builds lack it */ }
 await new Promise((r) => setTimeout(r, 1000));
 const after = await counters();
 
@@ -90,15 +102,19 @@ const delta = {
   jsEventListeners: after.jsEventListeners - before.jsEventListeners,
   jsHeapSize: after.jsHeapSize - before.jsHeapSize,
 };
-console.log(JSON.stringify({
-  before,
-  after,
-  delta,
-  loops,
-  loopsCompleted,
-  lastFlowError,
-  plan: plan.name,
-}, null, 2));
+console.log(JSON.stringify(
+  {
+    before,
+    after,
+    delta,
+    loops,
+    loopsCompleted,
+    lastFlowError,
+    plan: plan.name,
+  },
+  null,
+  2,
+));
 
 // A growing node/listener count across loops = a leak to fix. But if the flow
 // never actually ran, "no growth" means nothing — say so instead of implying

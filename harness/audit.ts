@@ -8,7 +8,7 @@
 
 import { CdpClient } from "./cdpc/cdp-client.ts";
 import { closeChrome, launchChrome } from "./launch.ts";
-import { SCENARIOS, type Scenario } from "./scenarios.ts";
+import { type Scenario, SCENARIOS } from "./scenarios.ts";
 import {
   derivePlan,
   type InteractionPlan,
@@ -49,7 +49,6 @@ export interface AuditOptions {
   derivePlan?: boolean;
   onProgress?: (report: ScenarioReport) => void;
 }
-
 
 /** Milliseconds allowed for late failures (fonts, images, deferred timers). */
 const SETTLE_MS = 1500;
@@ -115,7 +114,9 @@ export async function runAudit(options: AuditOptions): Promise<AuditReport> {
       if (!spec) throw new Error(`unknown scenario: ${id}`);
 
       if (cdp.closed && !await relaunch()) {
-        scenarios.push(unrunScenario(spec, url, "browser gone and relaunch limit reached"));
+        scenarios.push(
+          unrunScenario(spec, url, "browser gone and relaunch limit reached"),
+        );
         options.onProgress?.(scenarios[scenarios.length - 1]);
         continue;
       }
@@ -159,7 +160,6 @@ export async function runAudit(options: AuditOptions): Promise<AuditReport> {
     cdp.close();
     await closeChrome(proc);
   }
-
 
   return {
     url,
@@ -521,7 +521,6 @@ export async function runScenario(
         blockedReason: (p.blockedReason as string) ?? null,
       });
     }),
-
     cdp.on("Runtime.consoleAPICalled", (p, sid) => {
       if (mine(sid) && p.type === "error") consoleErrors.push(p);
     }),
@@ -641,7 +640,6 @@ export async function runScenario(
     };
   }
 
-
   const perf = await capturePerf(sess);
   const fonts = await captureFonts(sess);
   const pageTextSample = await captureText(sess);
@@ -678,9 +676,7 @@ export async function runScenario(
     injection,
     extra: { permissions, chooserEvents, injectionErrors, interactions },
   };
-
 }
-
 
 /**
  * Ask the page whether the scenario's failure was actually in force.
@@ -739,7 +735,6 @@ export async function verifyInjection(
   }
 }
 
-
 async function waitForLoad(
   sess: Session,
   allowIncomplete = false,
@@ -765,7 +760,6 @@ async function waitForLoad(
   }
   return { complete: false, url: null };
 }
-
 
 function emptyPerf(): PerfMetrics {
   return {
@@ -829,7 +823,6 @@ async function captureFonts(sess: Session): Promise<FontProbe[]> {
     return [];
   }
 }
-
 
 async function captureText(sess: Session): Promise<string | null> {
   try {

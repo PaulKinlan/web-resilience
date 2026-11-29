@@ -10,10 +10,9 @@
 // or screenshots) than the skill ever produced.
 
 import { runAudit } from "../harness/audit.ts";
-import { type Rubric, scoreAudit, type Score } from "./score.ts";
+import { type Rubric, type Score, scoreAudit } from "./score.ts";
 
 export type { Rubric };
-
 
 export async function runEval(
   url: string,
@@ -121,4 +120,3 @@ if (import.meta.main) {
   }
   Deno.exit(0);
 }
-

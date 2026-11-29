@@ -10,7 +10,6 @@
 export type { ScenarioId } from "./scenarios.ts";
 import type { ScenarioId } from "./scenarios.ts";
 
-
 export interface NetworkFailure {
   /**
    * Resolved from the matching Network.requestWillBeSent — CDP's
@@ -78,7 +77,6 @@ export interface FontProbe {
   family: string;
   status: string; // loaded | error | unloaded | loading
 }
-
 
 /**
  * Whether the scenario's failure was demonstrably in force when the page was

@@ -35,9 +35,7 @@ async function run(): Promise<Check[]> {
     name: "harness home",
     status: hasHarness ? "ok" : "fail",
     detail: home,
-    hint: hasHarness
-      ? undefined
-      : "Set WEB_RESILIENCE_HOME to the repo checkout.",
+    hint: hasHarness ? undefined : "Set WEB_RESILIENCE_HOME to the repo checkout.",
   });
 
   const probe = probeChrome();
@@ -46,7 +44,8 @@ async function run(): Promise<Check[]> {
     checks.push({
       name: "chrome",
       status: "fail",
-      detail: `no binary found on ${probe.platform}; searched ${probe.candidates.length} paths`,
+      detail:
+        `no binary found on ${probe.platform}; searched ${probe.candidates.length} paths`,
       hint: "npx @puppeteer/browsers install chrome@stable, then export WR_CHROME=<path>",
     });
   } else {

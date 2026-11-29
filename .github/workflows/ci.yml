@@ -9,12 +9,13 @@ jobs:
   static:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
       - uses: denoland/setup-deno@v2
         with:
           deno-version: v2.x
       - run: deno task check
       - run: deno task lint
+      - run: deno task fmt
       # The isolation guard is what makes an autoresearch result mean anything.
       # If it regresses, the loop starts optimising its own rubric.
       - run: deno task test
@@ -25,11 +26,11 @@ jobs:
     # installed explicitly rather than relying on the runner's browser.
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
       - uses: denoland/setup-deno@v2
         with:
           deno-version: v2.x
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v6
         with:
           node-version: 22
       - name: Install Chrome for Testing

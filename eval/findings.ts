@@ -90,7 +90,9 @@ export function scoreFindings(
       if (hit) {
         matched++;
         if (hit.severity && hit.severity !== entry.severity) {
-          severityMismatches.push(`${entry.id}: said ${hit.severity}, rubric says ${entry.severity}`);
+          severityMismatches.push(
+            `${entry.id}: said ${hit.severity}, rubric says ${entry.severity}`,
+          );
         }
       } else {
         missed.push(entry.id);
